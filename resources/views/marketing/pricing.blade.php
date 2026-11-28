@@ -2,7 +2,7 @@
     <section class="mx-auto w-full max-w-3xl px-4 py-16 text-center sm:px-6">
         <h1 class="text-4xl font-semibold tracking-tight text-zinc-900 dark:text-white">Pricing</h1>
         <p class="mx-auto mt-4 max-w-prose text-lg text-zinc-600 dark:text-zinc-300">
-            One plan. Everything included. Free forever, because LibreNexus is
+            One plan. Everything included. Free forever, because Belivya is
             open source software, not a subscription.
         </p>
 
@@ -43,7 +43,7 @@
                 <div>
                     <dt class="font-medium text-zinc-900 dark:text-white">Is it really free?</dt>
                     <dd class="mt-2 max-w-prose text-sm text-zinc-600 dark:text-zinc-400">
-                        Yes. LibreNexus is MIT-licensed open source software. There is no paid
+                        Yes. Belivya is built on LibreNexus, MIT-licensed open source software. There is no paid
                         tier, no usage limit, and no feature behind a paywall.
                     </dd>
                 </div>

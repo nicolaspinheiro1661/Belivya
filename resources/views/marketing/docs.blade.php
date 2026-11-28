@@ -68,7 +68,7 @@
                 <p class="mt-3 text-sm text-zinc-700 dark:text-zinc-300">
                     Each staff member has weekly working hours, for example Monday to Friday,
                     09:00 to 17:00. Add time off for holidays or appointments outside
-                    LibreNexus. Bookable times are calculated from working hours minus
+                    Belivya. Bookable times are calculated from working hours minus
                     existing appointments, time off, and your booking policy (minimum notice
                     and how far ahead customers may book).
                 </p>
@@ -99,7 +99,7 @@
             <section id="self-hosting" aria-labelledby="self-hosting-h">
                 <h2 id="self-hosting-h" class="text-xl font-semibold text-zinc-900 dark:text-white">Self-hosting</h2>
                 <p class="mt-3 text-sm text-zinc-700 dark:text-zinc-300">
-                    LibreNexus is a Laravel application backed by PostgreSQL. Clone the
+                    Belivya is a Laravel application backed by PostgreSQL. Clone the
                     <a href="{{ config('app.repository_url') }}" rel="noopener" class="font-medium text-brand-700 underline hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200">repository</a>,
                     run <code class="rounded bg-zinc-100 px-1 py-0.5 text-xs dark:bg-zinc-800">make setup</code>,
                     configure your mail provider in <code class="rounded bg-zinc-100 px-1 py-0.5 text-xs dark:bg-zinc-800">.env</code>,

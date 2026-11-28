@@ -5,7 +5,7 @@
 
 ## Context
 
-LibreNexus is a workflow-heavy, multi-tenant scheduling app that must be built
+Belivya (built on LibreNexus) is a workflow-heavy, multi-tenant scheduling app that must be built
 quickly, be measurably testable, and pass a predefined quality benchmark
 (specs/quality-gates.md). The experiment brief (specs/raw.md) fixes the stack;
 this ADR records it and the rationale.

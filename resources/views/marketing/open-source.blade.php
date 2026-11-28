@@ -2,7 +2,7 @@
     <div class="mx-auto w-full max-w-3xl px-4 py-16 sm:px-6">
         <h1 class="text-3xl font-semibold tracking-tight text-zinc-900 dark:text-white">Open source, verifiably built</h1>
         <p class="mt-4 max-w-prose text-zinc-600 dark:text-zinc-300">
-            LibreNexus is MIT-licensed and was built against a predefined, public,
+            Belivya is built on LibreNexus, which is MIT-licensed and was built against a predefined, public,
             reproducible quality benchmark. Every claim below links to evidence you
             can check yourself.
         </p>

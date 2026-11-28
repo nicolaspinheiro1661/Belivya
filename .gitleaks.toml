@@ -1,4 +1,4 @@
-# Gitleaks configuration for LibreNexus (rule QG-SECRETS).
+# Gitleaks configuration for Belivya (rule QG-SECRETS).
 # Extends the default ruleset; allowlists local-only files that legitimately
 # contain machine-local secrets and generated artifacts.
 

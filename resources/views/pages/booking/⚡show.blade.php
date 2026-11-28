@@ -409,7 +409,7 @@ new #[Layout('layouts::booking')] class extends Component
 
 <div>
     <header class="mb-8 text-center">
-        <flux:heading size="xl" level="1">{{ $team->name }}</flux:heading>
+        <flux:heading size="xl" level="1" class="font-display !text-4xl !font-semibold">{{ $team->name }}</flux:heading>
         @if ($team->contact_email)
             <flux:text class="mt-1">
                 {{ __('Questions? Contact') }}

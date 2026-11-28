@@ -272,7 +272,7 @@ new #[Title('Dashboard')] class extends Component
 
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
-            <flux:heading size="xl">{{ __('Dashboard') }}</flux:heading>
+            <flux:heading size="xl" class="font-display !text-4xl !font-semibold">{{ __('Dashboard') }}</flux:heading>
             <flux:subheading>{{ __(':team, all times in :timezone', ['team' => $team->name, 'timezone' => $team->timezone]) }}</flux:subheading>
         </div>
 

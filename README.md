@@ -1,75 +1,69 @@
-# LibreNexus
+# Belivya
 
-[![CI](https://github.com/FabianWesner/librenexus/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FabianWesner/librenexus/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+**Sua clínica. Sua gestão. Sua evolução.**
 
-LibreNexus is a free, MIT-licensed, multi-tenant appointment scheduling system
-for small offices (clinics, salons, studios, advisors). Each tenant has staff,
-services, availability, a public booking page, and appointments booked by
-customers, with email confirmations, reminders, and customer self-service.
+Belivya é o sistema de gestão para clínicas de estética: agenda online,
+equipe, serviços, disponibilidade, página pública de agendamento e
+confirmações automáticas, com várias clínicas isoladas na mesma instalação.
 
-This repository is also a **verified-app experiment**: the application was built
-against the predefined, measurable quality benchmark in [`specs/`](specs/). The
-claim is not "this repo is perfect" but "this repo passed a predefined, public,
-reproducible quality benchmark." Every badge above links to a public run.
+Identidade visual e regras de marca: [`docs/brand.md`](docs/brand.md).
 
-## Highlights
+## Base do projeto
 
-- **Tenant isolation by construction**: a fail-closed global scope guards every
-  tenant-owned model, enforced by an architecture test and a named regression
-  suite ([ADR-0002](docs/adr/0002-tenant-scoping.md)).
-- **Double-booking is impossible**: a partial PostgreSQL GiST exclusion
-  constraint on the buffered time range, proven by a concurrency suite that
-  races two live database connections
-  ([ADR-0003](docs/adr/0003-double-booking-constraint.md)).
-- **A pure, mutation-hardened slot engine** handling timezones, DST in both
-  directions, buffers, lead times, and booking horizons.
-- Queued, branded confirmation, cancellation, reschedule, and reminder emails;
-  tokened customer self-service without accounts.
+O Belivya é construído sobre o [LibreNexus](https://github.com/FabianWesner/librenexus)
+(licença MIT), que fornece:
 
-## Setup
+- **Isolamento entre clínicas por construção**: um filtro global que bloqueia
+  tudo quando não há clínica no contexto protege todos os modelos da clínica,
+  com teste de arquitetura e bateria de regressão
+  ([ADR-0002](docs/adr/0002-tenant-scoping.md)).
+- **Agendamento duplo impossível**: restrição de exclusão GiST no PostgreSQL,
+  provada por testes de concorrência ([ADR-0003](docs/adr/0003-double-booking-constraint.md)).
+- **Motor de horários** com fusos, horário de verão, intervalos, antecedência e
+  horizonte de agendamento.
+- E-mails de confirmação, cancelamento, remarcação e lembrete; autoatendimento
+  da cliente por link, sem conta.
 
-Requirements: PHP 8.4, Composer, Node 22, PostgreSQL (databases `librenexus`
-and `librenexus_test`), plus the security toolchain (`gitleaks`, `semgrep`,
-`osv-scanner`, `syft`) for the full pipeline.
+O aviso de copyright original do LibreNexus é mantido em [`LICENSE`](LICENSE),
+como exige a licença MIT. Os relatórios em `docs/reviews/`, `docs/bugs/`,
+`docs/quality-report.md` e `specs/` são o registro histórico do benchmark do
+projeto base e foram mantidos como estão.
+
+## Requisitos e instalação
+
+Requisitos: PHP 8.4, Composer, Node 22+, PostgreSQL (bancos `belivya` e
+`belivya_test`), e para o pipeline completo `gitleaks`, `semgrep`,
+`osv-scanner` e `syft`.
 
 ```bash
-make setup    # install deps, env, migrate, seed demo data, build assets, install browsers
+make setup    # dependências, .env, migrações, dados de demonstração, assets, navegadores
 ```
 
-Seeding (idempotent, also run by `make setup` via `php artisan db:seed`)
-creates an explorable demo tenant at `/demo-clinic` with staff, services,
-availability, and sample appointments, plus a demo owner login
-(`demo@librenexus.test` / `password`). The seeder refuses to run in production.
+O seeder (idempotente, recusa rodar em produção) cria uma clínica de
+demonstração em `/demo-clinic` e um login de demonstração
+(`demo@belivya.test` / `password`).
 
-## Reproduce the benchmark
+## Qualidade
 
 ```bash
 make setup && make verify
 ```
 
-`make verify` chains every gate: format, complexity/dead code, static analysis
-(PHPStan level 7), duplication, unused/implicit dependencies, tests, coverage
-(>= 80%), mutation (>= 70%), browser E2E, secrets, SAST, dependency audits,
-accessibility (WCAG 2.1 AA), performance (Lighthouse budgets), and the SBOM.
-`make help` lists each target. CI ([ci.yml](.github/workflows/ci.yml)) runs the
-same targets on every push; the badge above links to the public runs.
+`make verify` encadeia formatação, complexidade, análise estática (PHPStan
+nível 7), duplicação, dependências, testes, cobertura (>= 80%), mutação
+(>= 70%), E2E no navegador, segredos, SAST, auditoria de dependências,
+acessibilidade (WCAG 2.1 AA), performance (Lighthouse) e SBOM. `make help`
+lista cada alvo. Detalhes: [`specs/quality-gates.md`](specs/quality-gates.md).
 
-The accessibility and performance gates run against `APP_URL`. CI serves the
-app on `127.0.0.1`; locally run `php artisan serve` and pass
-`APP_URL=http://127.0.0.1:8000`, since Lighthouse requires a secure context
-(localhost qualifies, a plain-HTTP custom domain does not).
+As verificações de acessibilidade e performance rodam contra `APP_URL`;
+localmente use `php artisan serve` com `APP_URL=http://127.0.0.1:8000`.
 
-## Evidence
+## Documentação
 
-- Quality report and scorecard: [`docs/quality-report.md`](docs/quality-report.md)
-- Per-epic structured reviews (six roles each): [`docs/reviews/`](docs/reviews/)
-- Architecture decisions: [`docs/adr/`](docs/adr/)
-- Assumptions and deferred findings: [`docs/assumptions.md`](docs/assumptions.md)
-- Security scan outputs and SBOM (`reports/sbom.cdx.json`): generated by
-  `make security sbom`, uploaded as CI artifacts on every run
-- Gate definitions and thresholds: [`specs/quality-gates.md`](specs/quality-gates.md)
+- Identidade visual: [`docs/brand.md`](docs/brand.md)
+- Decisões de arquitetura: [`docs/adr/`](docs/adr/)
+- Premissas e decisões de escopo: [`docs/assumptions.md`](docs/assumptions.md)
 
-## License
+## Licença
 
-[MIT](LICENSE)
+Código derivado do LibreNexus sob licença [MIT](LICENSE).

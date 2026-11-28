@@ -1,6 +1,6 @@
-# LibreNexus, Assumptions & Scope Decisions
+# Belivya, Assumptions & Scope Decisions
 
-This document tracks every assumption made while building LibreNexus and any
+This document tracks every assumption made while building LibreNexus (the upstream base of Belivya) and any
 scope deliberately reduced. It is kept current as the build progresses
 (goal.prompt, Phase 1). Each entry names its source rule where one exists.
 
@@ -102,7 +102,7 @@ already know the resource exists. Documented choice per Epic 03 notes.
   the pa11y/Lighthouse gates (Epic 09). Documented as intentionally
   non-secret demo data in `.gitleaks.toml` terms if flagged.
 - Demo seeder (Epic 09) also creates a demo owner login,
-  `demo@librenexus.test` / `password` (verified, owner of `demo-clinic`), so
+  `demo@belivya.test` / `password` (verified, owner of `demo-clinic`), so
   a reviewer can explore the authenticated app without registering. Like the
   demo manage token, these are intentionally non-secret local demo
   credentials; the seeder is idempotent and never overwrites existing data.
@@ -234,14 +234,14 @@ already know the resource exists. Documented choice per Epic 03 notes.
 
 ## Environment & tooling
 
-- Local: Laravel Herd (https://librenexus.test), PostgreSQL on 127.0.0.1:5432
-  (`librenexus` dev, `librenexus_test` tests). CI: GitHub Actions per
+- Local: Laravel Herd (https://belivya.test), PostgreSQL on 127.0.0.1:5432
+  (`belivya` dev, `belivya_test` tests). CI: GitHub Actions per
   `.github/workflows/ci.yml`.
 - Coverage/mutation run via a pcov-enabled PHP (`COVERAGE_PHP` in Makefile).
 - Lighthouse's `is-on-https` audit requires a secure context. CI serves on
   `127.0.0.1` (a secure context). Locally, run `make performance
   APP_URL=http://127.0.0.1:8000` against `php artisan serve`, or secure the
-  Herd site (`herd secure`) and use `APP_URL=https://librenexus.test`. The
+  Herd site (`herd secure`) and use `APP_URL=https://belivya.test`. The
   plain Herd HTTP domain also 404s `/favicon.ico` (Herd proxy quirk, file
   serves fine via artisan), which trips the console-error audit; both are
   environment effects, not application defects.

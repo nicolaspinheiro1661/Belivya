@@ -10,7 +10,7 @@
     <head>
         @include('partials.head', ['title' => $title])
     </head>
-    <body class="min-h-screen bg-zinc-50 text-zinc-800 antialiased dark:bg-zinc-950 dark:text-zinc-200">
+    <body class="min-h-screen bg-gradient-to-b from-zinc-50 to-champagne/40 text-zinc-800 antialiased dark:bg-zinc-950 dark:text-zinc-200">
         <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-brand-600 focus:px-4 focus:py-2 focus:text-white">
             {{ __('Skip to content') }}
         </a>
@@ -20,10 +20,11 @@
         </main>
 
         <footer class="mx-auto w-full max-w-2xl px-4 pb-8 sm:px-6">
-            <p class="text-center text-sm text-zinc-500 dark:text-zinc-400">
+            <p class="flex items-center justify-center gap-1.5 text-sm text-zinc-500 dark:text-zinc-400">
                 {{ __('Powered by') }}
-                <a href="{{ route('home') }}" class="rounded-md font-medium text-zinc-600 underline hover:text-zinc-900 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:text-zinc-300 dark:hover:text-white">
-                    {{ config('app.name') }}
+                <a href="{{ route('home') }}" class="inline-flex items-center gap-1 rounded-md text-zinc-700 hover:text-brand-800 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:text-zinc-300 dark:hover:text-brand-200">
+                    <x-app-logo-icon class="size-4 text-brand-600 dark:text-brand-300" aria-hidden="true" />
+                    <span class="brand-wordmark text-base">{{ config('app.name') }}</span>
                 </a>
             </p>
         </footer>

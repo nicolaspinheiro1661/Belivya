@@ -218,7 +218,7 @@ new #[Layout('layouts::booking')] class extends Component
 
 <div>
     <section class="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8 dark:border-zinc-700 dark:bg-zinc-900">
-        <flux:heading size="xl" level="1">{{ __('Your appointment') }}</flux:heading>
+        <flux:heading size="xl" level="1" class="font-display !text-4xl !font-semibold">{{ __('Your appointment') }}</flux:heading>
         <flux:text class="mt-1">{{ __('with :team', ['team' => $this->appointment->team->name]) }}</flux:text>
 
         @if ($notice)

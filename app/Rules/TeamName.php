@@ -78,7 +78,7 @@ class TeamName implements ValidationRule
         'api',
         'app',
         'apps',
-        // LibreNexus static paths that must never be shadowed by a tenant
+        // Belivya static paths that must never be shadowed by a tenant
         // slug (ARCH-ROUTING-4). Route-derived prefixes cover the rest.
         'assets',
         'book',

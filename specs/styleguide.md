@@ -1,4 +1,8 @@
-# LibreNexus — Style Guide
+# Belivya, Style Guide
+
+> Brand identity (palette, typography, logo, voice) is defined in
+> [docs/brand.md](../docs/brand.md) and takes precedence over the original
+> LibreNexus direction below where they differ.
 
 **Direction: clean, professional SaaS.** Calm, trustworthy, and uncluttered — in
 the spirit of Linear/Stripe: a neutral base, generous whitespace, one confident
@@ -11,7 +15,8 @@ before writing new ones (project guardrail).
 
 ## Brand & tone
 
-- **Name:** LibreNexus. **Tone:** competent, friendly, plain-spoken. No hype.
+- **Name:** Belivya. **Slogan:** "Sua clínica. Sua gestão. Sua evolução."
+  **Tone:** sophisticated, warm, plain-spoken. No hype.
 - **Voice in UI copy:** short, action-oriented ("Add a service", "Share your
   booking link"). Avoid jargon. Never use the em-dash in product copy; use a
   comma or rephrase.
@@ -23,7 +28,7 @@ before writing new ones (project guardrail).
   existing `.dark` variant (FR-SETTINGS-2).
 - **One accent:** a single confident brand color used for primary actions, links,
   active nav, and focus rings. Define it as `--color-brand-*` tokens in `app.css`
-  (a calm indigo/blue is recommended). Keep the existing `--color-accent`
+  (Belivya: soft gold, see docs/brand.md). Keep the existing `--color-accent`
   mechanism working for Flux.
 - **Semantic colors:** success (green), warning (amber), danger (red), info
   (blue) — used sparingly and always paired with text/icon, never color alone
@@ -35,7 +40,8 @@ before writing new ones (project guardrail).
 
 ## Typography
 
-- **Font:** Instrument Sans (already configured) with system fallbacks.
+- **Font:** Instrument Sans for UI text; Cormorant Garamond (`font-display`)
+  for titles, the wordmark and marketing headings.
 - **Scale:** a clear hierarchy — page title (2xl/3xl, semibold), section heading
   (lg/xl, medium), body (base), meta/caption (sm, muted). Don't invent more than
   ~5 sizes.

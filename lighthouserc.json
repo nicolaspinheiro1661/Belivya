@@ -2,7 +2,7 @@
     "ci": {
         "collect": {
             "url": [
-                "http://librenexus.test/"
+                "http://belivya.test/"
             ],
             "numberOfRuns": 1,
             "settings": {

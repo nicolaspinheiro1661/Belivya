@@ -7,7 +7,7 @@ test('public page loads without javascript or console errors', function (string 
         ->assertNoJavascriptErrors()
         ->assertNoConsoleLogs();
 })->with([
-    'home' => ['/', 'Appointment scheduling your office actually controls'],
+    'home' => ['/', 'Sua clínica. Sua gestão.'],
     'pricing' => ['/pricing', 'Frequently asked questions'],
     'docs' => ['/docs', 'User manual'],
     'open-source' => ['/open-source', 'Reproduce the benchmark'],

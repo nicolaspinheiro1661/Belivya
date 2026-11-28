@@ -13,15 +13,31 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Laravel'),
+    'name' => env('APP_NAME', 'Belivya'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Brand
+    |--------------------------------------------------------------------------
+    |
+    | Belivya identity shared by the layouts, metadata and mails
+    | (docs/brand.md). The slogan is product copy, kept in one place.
+    |
+    */
+
+    'slogan' => env('APP_SLOGAN', 'Sua clínica. Sua gestão. Sua evolução.'),
+
+    'description' => env('APP_DESCRIPTION', 'Belivya é o sistema de gestão para clínicas de estética: agenda online, equipe, serviços e confirmações automáticas em um só lugar.'),
+
+    'theme_color' => '#F5ECD7',
 
     /*
     |--------------------------------------------------------------------------
     | Source Repository
     |--------------------------------------------------------------------------
     |
-    | Public repository for the open-source page and footer (FR-PUBLIC-3).
-    | The final public URL is confirmed when the proof package is published.
+    | Upstream open-source project Belivya is built on (LibreNexus, MIT).
+    | Linked from the open-source page and footer as license attribution.
     |
     */
 

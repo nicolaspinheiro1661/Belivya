@@ -48,7 +48,7 @@ new #[Layout('layouts::booking')] class extends Component
     <section class="rounded-xl border border-zinc-200 bg-white p-6 text-center shadow-sm sm:p-8 dark:border-zinc-700 dark:bg-zinc-900">
         <flux:icon.check-circle class="mx-auto size-12 text-lime-600 dark:text-lime-400" aria-hidden="true" />
 
-        <flux:heading size="xl" level="1" class="mt-4">
+        <flux:heading size="xl" level="1" class="mt-4 font-display !text-4xl !font-semibold">
             {{ $this->isPendingApproval() ? __('Booking request received') : __('Booking confirmed') }}
         </flux:heading>
 

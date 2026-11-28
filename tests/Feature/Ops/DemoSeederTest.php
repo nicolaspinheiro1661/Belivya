@@ -33,7 +33,7 @@ test('seeding twice creates no duplicate demo tenants, staff, or appointments', 
         'services' => Service::query()->withoutGlobalScopes()->where('team_id', $team->id)->count(),
         'rules' => AvailabilityRule::query()->withoutGlobalScopes()->where('team_id', $team->id)->count(),
         'appointments' => Appointment::query()->withoutGlobalScopes()->where('team_id', $team->id)->count(),
-        'users' => User::query()->where('email', 'demo@librenexus.test')->count(),
+        'users' => User::query()->where('email', 'demo@belivya.test')->count(),
     ];
 
     $firstRun = $counts();
@@ -113,9 +113,9 @@ test('the deterministic token appointment exists, is future, confirmed, and hash
 test('the demo owner can log in and owns the demo tenant', function () {
     $this->seed();
 
-    expect(Auth::attempt(['email' => 'demo@librenexus.test', 'password' => 'password']))->toBeTrue();
+    expect(Auth::attempt(['email' => 'demo@belivya.test', 'password' => 'password']))->toBeTrue();
 
-    $user = User::query()->where('email', 'demo@librenexus.test')->firstOrFail();
+    $user = User::query()->where('email', 'demo@belivya.test')->firstOrFail();
 
     expect($user->email_verified_at)->not->toBeNull()
         ->and($user->belongsToTeam(demoTeam()))->toBeTrue();

@@ -1,4 +1,4 @@
-# LibreNexus quality pipeline.
+# Belivya quality pipeline.
 #
 # `make verify` runs every quality gate from a clean checkout and is the
 # single public, reproducible benchmark command (see specs/quality-gates.md).
@@ -8,7 +8,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := -o pipefail -c
 
 # Local default is the Herd domain; CI overrides with the artisan serve URL.
-APP_URL ?= http://librenexus.test
+APP_URL ?= http://belivya.test
 COVERAGE_MIN ?= 80
 MUTATION_MIN ?= 70
 

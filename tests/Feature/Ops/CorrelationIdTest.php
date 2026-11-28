@@ -36,7 +36,7 @@ test('the correlation id is shared with the log context during the request', fun
 });
 
 test('structured log lines are json and include the correlation id', function () {
-    $logFile = sys_get_temp_dir().'/librenexus-structured-'.uniqid().'.log';
+    $logFile = sys_get_temp_dir().'/belivya-structured-'.uniqid().'.log';
     config()->set('logging.channels.structured.path', $logFile);
 
     Log::shareContext(['correlation_id' => 'trace-log-format-1']);

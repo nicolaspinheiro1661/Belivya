@@ -48,7 +48,7 @@ class DemoSeeder extends Seeder
             'name' => 'Demo Clinic',
             'is_personal' => false,
             'timezone' => 'Europe/Berlin',
-            'contact_email' => 'demo@librenexus.test',
+            'contact_email' => 'demo@belivya.test',
         ]);
 
         app(CurrentTenant::class)->set($team);
@@ -67,13 +67,13 @@ class DemoSeeder extends Seeder
     }
 
     /**
-     * A login for reviewers (FR-OPS-3, AC-3): demo@librenexus.test with the
+     * A login for reviewers (FR-OPS-3, AC-3): demo@belivya.test with the
      * documented local password, owner of the demo tenant. Intentionally
      * non-secret demo credentials, like the demo manage token.
      */
     private function seedDemoOwner(Team $team): void
     {
-        $user = User::query()->firstOrCreate(['email' => 'demo@librenexus.test'], [
+        $user = User::query()->firstOrCreate(['email' => 'demo@belivya.test'], [
             'name' => 'Demo Owner',
             'password' => Hash::make('password'),
             'email_verified_at' => now(),
@@ -158,7 +158,7 @@ class DemoSeeder extends Seeder
     private function seedDemoAppointment(Team $team, Staff $staff, Service $service): void
     {
         $customer = Customer::query()->firstOrCreate(
-            ['team_id' => $team->id, 'email' => 'demo.customer@librenexus.test'],
+            ['team_id' => $team->id, 'email' => 'demo.customer@belivya.test'],
             ['name' => 'Demo Customer', 'phone' => '+49 30 123456'],
         );
 

@@ -7,12 +7,12 @@
             <section aria-labelledby="imprint-operator-h">
                 <h2 id="imprint-operator-h" class="text-lg font-semibold text-zinc-900 dark:text-white">Operator</h2>
                 <p class="mt-2">
-                    This is a self-hosted installation of LibreNexus, free open source
-                    software. The operator of this specific installation is responsible for
+                    This is an installation of Belivya, built on the free open source
+                    LibreNexus software. The operator of this specific installation is responsible for
                     its content and data processing:
                 </p>
                 <p class="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-900">
-                    LibreNexus Demo Installation<br>
+                    Belivya Demo Installation<br>
                     Operated for demonstration purposes<br>
                     Contact: {{ config('mail.from.address') }}
                 </p>
@@ -21,7 +21,7 @@
             <section aria-labelledby="imprint-software-h">
                 <h2 id="imprint-software-h" class="text-lg font-semibold text-zinc-900 dark:text-white">About the software</h2>
                 <p class="mt-2">
-                    LibreNexus is published under the MIT license. The source code,
+                    Belivya is built on LibreNexus, published under the MIT license. The source code,
                     documentation, and quality evidence are available in the
                     <a href="{{ config('app.repository_url') }}" rel="noopener" class="font-medium text-brand-700 underline hover:text-brand-800 dark:text-brand-300 dark:hover:text-brand-200">public repository</a>.
                     The software is provided "as is", without warranty of any kind, as stated
