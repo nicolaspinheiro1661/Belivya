@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Privacy\AnonymizeCustomer;
+use App\Actions\Privacy\ExportCustomerData;
 use App\Enums\AppointmentStatus;
 use App\Enums\TeamRole;
 use App\Models\Appointment;
@@ -17,6 +19,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Client profile (Belivya customers module): contact data, administrative
@@ -122,6 +125,37 @@ new #[Title('Client')] class extends Component
 
         Flux::modal('customer-form')->close();
         Flux::toast(variant: 'success', text: __('Client saved.'));
+    }
+
+    /**
+     * LGPD access/portability: everything the clinic holds about the client.
+     */
+    public function exportData(): StreamedResponse
+    {
+        Gate::authorize('update', $this->customer);
+
+        $data = app(ExportCustomerData::class)->handle($this->customer);
+
+        return response()->streamDownload(
+            fn () => print (json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
+            'dados-cliente-'.$this->customerId.'.json',
+            ['Content-Type' => 'application/json'],
+        );
+    }
+
+    /**
+     * LGPD deletion: erase identity, contact, notes and consent; history is
+     * kept without personal data.
+     */
+    public function anonymize(): void
+    {
+        Gate::authorize('update', $this->customer);
+
+        app(AnonymizeCustomer::class)->handle($this->customer);
+
+        unset($this->customer, $this->appointments);
+
+        Flux::toast(variant: 'success', text: __('Client data anonymized. Appointments and payments were kept without personal data.'));
     }
 
     /**
@@ -238,7 +272,16 @@ new #[Title('Client')] class extends Component
         </div>
 
         @if ($this->canManage)
-            <flux:button icon="pencil" wire:click="openEditForm" data-test="customer-edit-button">{{ __('Edit client') }}</flux:button>
+            <div class="flex flex-wrap gap-2">
+                <flux:button icon="pencil" wire:click="openEditForm" data-test="customer-edit-button">{{ __('Edit client') }}</flux:button>
+                <flux:dropdown position="bottom" align="end">
+                    <flux:button icon="shield-check" icon:trailing="chevron-down">{{ __('LGPD') }}</flux:button>
+                    <flux:menu>
+                        <flux:menu.item icon="arrow-down-tray" wire:click="exportData" data-test="customer-export">{{ __('Export data') }}</flux:menu.item>
+                        <flux:menu.item variant="danger" icon="user-minus" wire:click="anonymize" wire:confirm="{{ __('Anonymize this client? Name, contact and notes are erased permanently. Appointments and payments stay without personal data.') }}" data-test="customer-anonymize">{{ __('Anonymize') }}</flux:menu.item>
+                    </flux:menu>
+                </flux:dropdown>
+            </div>
         @endif
     </div>
 

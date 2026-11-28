@@ -11,7 +11,7 @@ test('public page loads without javascript or console errors', function (string 
     'pricing' => ['/pricing', 'Frequently asked questions'],
     'docs' => ['/docs', 'User manual'],
     'open-source' => ['/open-source', 'Reproduce the benchmark'],
-    'privacy' => ['/privacy', 'Privacy policy'],
+    'privacy' => ['/privacy', 'Política de Privacidade'],
     'imprint' => ['/imprint', 'Imprint'],
 ]);
 

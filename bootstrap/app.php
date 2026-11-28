@@ -28,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // controller authenticates them with the X-Hub-Signature-256 HMAC.
         $middleware->validateCsrfTokens(except: [
             'webhooks/whatsapp',
+            'webhooks/mercadopago',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

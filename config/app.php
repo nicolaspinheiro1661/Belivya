@@ -31,6 +31,10 @@ return [
 
     'theme_color' => '#F5ECD7',
 
+    // True when running on Vercel (read-only filesystem, no long-running
+    // worker): uploads must go to object storage. Vercel sets VERCEL=1.
+    'serverless' => (bool) env('VERCEL', false),
+
     /*
     |--------------------------------------------------------------------------
     | Source Repository

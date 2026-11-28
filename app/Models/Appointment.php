@@ -128,6 +128,8 @@ class Appointment extends TenantModel
     protected function casts(): array
     {
         return [
+            // LGPD: may contain health information (encrypted with APP_KEY).
+            'notes' => 'encrypted',
             'status' => AppointmentStatus::class,
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',

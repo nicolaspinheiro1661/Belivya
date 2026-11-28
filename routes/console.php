@@ -1,5 +1,8 @@
 <?php
 
+use App\Actions\Billing\SubscriptionManager;
+use App\Enums\DataRequestStatus;
+use App\Models\DataRequest;
 use App\Models\TeamInvitation;
 use Illuminate\Support\Facades\Schedule;
 
@@ -9,6 +12,20 @@ Schedule::call(function () {
         ->where('expires_at', '<', now())
         ->delete();
 })->daily()->description('Delete expired team invitations');
+
+// Billing: end grace periods, trials and paid-through cancellations.
+Schedule::call(fn () => app(SubscriptionManager::class)->enforceDeadlines())
+    ->hourly()
+    ->description('Enforce subscription deadlines (delinquency control)');
+
+// LGPD: data requests never confirmed by email are removed (minimisation).
+Schedule::call(function () {
+    DataRequest::query()
+        ->withoutGlobalScopes()
+        ->where('status', DataRequestStatus::Unverified)
+        ->where('created_at', '<', now()->subDays((int) config('belivya.privacy.unverified_request_days', 7)))
+        ->delete();
+})->daily()->description('Delete unconfirmed LGPD data requests');
 
 // FR-COMMS-3: queue reminder mails inside each team's reminder window. The
 // command claims each row idempotently, so the cadence only bounds latency.

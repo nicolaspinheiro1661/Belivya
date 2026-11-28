@@ -15,6 +15,7 @@ test('registration rejects a duplicate email', function () {
         'email' => 'taken@example.com',
         'password' => 'password-123',
         'password_confirmation' => 'password-123',
+        'terms' => '1',
     ]);
 
     $response->assertSessionHasErrors('email');
@@ -27,6 +28,7 @@ test('registration rejects a password shorter than the policy minimum', function
         'email' => 'weak@example.com',
         'password' => 'short',
         'password_confirmation' => 'short',
+        'terms' => '1',
     ]);
 
     $response->assertSessionHasErrors('password');
@@ -49,6 +51,7 @@ test('the strict password policy rejects a weak password and accepts a strong on
         'email' => 'strict@example.com',
         'password' => 'weakpass1',
         'password_confirmation' => 'weakpass1',
+        'terms' => '1',
     ])->assertSessionHasErrors('password');
 
     $this->assertGuest();
@@ -58,6 +61,7 @@ test('the strict password policy rejects a weak password and accepts a strong on
         'email' => 'strict@example.com',
         'password' => 'Str0ng!Passw0rd#42',
         'password_confirmation' => 'Str0ng!Passw0rd#42',
+        'terms' => '1',
     ])->assertSessionHasNoErrors()
         ->assertRedirect(route('dashboard', absolute: false));
 

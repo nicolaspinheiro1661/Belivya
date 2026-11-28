@@ -101,6 +101,12 @@ return [
             // Eloquent are interpreted as UTC regardless of the server's
             // default timezone (ARCH-DATA-2: store timestamps in UTC).
             'timezone' => 'UTC',
+            // Serverless production (Vercel + Supabase pooler in transaction
+            // mode) cannot keep server-side prepared statements across
+            // connections; emulate them in PDO when DB_EMULATE_PREPARES=true.
+            'options' => extension_loaded('pdo_pgsql') && env('DB_EMULATE_PREPARES', false)
+                ? [PDO::ATTR_EMULATE_PREPARES => true]
+                : [],
         ],
 
         'sqlsrv' => [

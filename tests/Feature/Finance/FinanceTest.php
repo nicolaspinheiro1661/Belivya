@@ -9,7 +9,6 @@ use App\Models\Customer;
 use App\Models\FinancialTransaction;
 use App\Models\Team;
 use App\Models\User;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Livewire\Livewire;
 
 /**
@@ -185,9 +184,9 @@ test('another clinic\'s transaction cannot be touched', function () {
 
     $component = fn () => Livewire::test('pages::finance.index', ['current_team' => $this->team]);
 
-    expect(fn () => $component()->call('editTransaction', $foreign->id))->toThrow(ModelNotFoundException::class)
-        ->and(fn () => $component()->call('markAsPaid', $foreign->id))->toThrow(ModelNotFoundException::class)
-        ->and(fn () => $component()->call('confirmDelete', $foreign->id))->toThrow(ModelNotFoundException::class);
+    expectNotFound(fn () => $component()->call('editTransaction', $foreign->id));
+    expectNotFound(fn () => $component()->call('markAsPaid', $foreign->id));
+    expectNotFound(fn () => $component()->call('confirmDelete', $foreign->id));
 });
 
 test('the CSV export contains the period, neutralises formulas and is owner/admin only', function () {

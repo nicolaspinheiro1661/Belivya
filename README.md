@@ -50,6 +50,16 @@ Identidade visual e regras de marca: [`docs/brand.md`](docs/brand.md).
   schema.org (`BeautySalon`) por clínica, `sitemap.xml` e `robots.txt`;
   páginas pessoais (confirmação, gerenciar) ficam fora do Google.
 
+- **Segurança e LGPD**: isolamento entre clínicas, RLS no Supabase, observações
+  criptografadas, consentimento no cadastro, Política de Privacidade, Termos de
+  Uso e atendimento de pedidos de titulares (exportação e anonimização).
+- **Assinaturas** (Essencial, Profissional, Premium) com Mercado Pago:
+  checkout, webhooks assinados, confirmação somente pelo servidor, controle de
+  inadimplência e cancelamento.
+- **Produção**: Vercel + Supabase ([`docs/deploy.md`](docs/deploy.md)) e o
+  relatório [`docs/launch-readiness.md`](docs/launch-readiness.md). Antes de
+  lançar: `php artisan belivya:production-check`.
+
 A interface está em português (`lang/pt_BR.json`, `APP_LOCALE=pt_BR`); os
 testes rodam em inglês (`phpunit.xml`). Imagens enviadas ficam no disco
 `public`: rode `php artisan storage:link` uma vez em cada instalação.

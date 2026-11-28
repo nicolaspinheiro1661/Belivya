@@ -28,6 +28,19 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Public Images Disk
+    |--------------------------------------------------------------------------
+    |
+    | Where clinic logos, photos and procedure images are stored. Locally the
+    | "public" disk; in production (serverless, read-only filesystem) the
+    | "s3" disk pointed at Supabase Storage's S3-compatible endpoint.
+    |
+    */
+
+    'public_images_disk' => env('PUBLIC_IMAGES_DISK', 'public'),
+
     'disks' => [
 
         'local' => [

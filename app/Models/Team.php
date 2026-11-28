@@ -206,7 +206,7 @@ class Team extends Model
      */
     public function logoUrl(): ?string
     {
-        return $this->logo_path === null ? null : Storage::disk('public')->url($this->logo_path);
+        return $this->logo_path === null ? null : Storage::disk(config('filesystems.public_images_disk', 'public'))->url($this->logo_path);
     }
 
     /**
@@ -214,7 +214,7 @@ class Team extends Model
      */
     public function coverUrl(): ?string
     {
-        return $this->cover_photo_path === null ? null : Storage::disk('public')->url($this->cover_photo_path);
+        return $this->cover_photo_path === null ? null : Storage::disk(config('filesystems.public_images_disk', 'public'))->url($this->cover_photo_path);
     }
 
     /**

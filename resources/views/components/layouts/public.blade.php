@@ -74,6 +74,7 @@
                         <p class="font-medium text-zinc-900 dark:text-white">Legal</p>
                         <ul class="space-y-2">
                             <li><a href="{{ route('privacy') }}" class="rounded-md text-zinc-600 hover:text-zinc-900 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:text-zinc-400 dark:hover:text-white">Privacidade</a></li>
+                            <li><a href="{{ route('terms') }}" class="rounded-md text-zinc-600 hover:text-zinc-900 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:text-zinc-400 dark:hover:text-white">Termos de uso</a></li>
                             <li><a href="{{ route('imprint') }}" class="rounded-md text-zinc-600 hover:text-zinc-900 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:text-zinc-400 dark:hover:text-white">Aviso legal</a></li>
                         </ul>
                     </nav>

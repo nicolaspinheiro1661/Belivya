@@ -117,6 +117,7 @@ new #[Title('Staff')] class extends Component
         ]);
 
         $this->ensureNotSelfLinking($staffMember, $validated['membershipId']);
+        $this->ensureWithinPlanLimit($staffMember, $validated['isActive']);
 
         $attributes = [
             'name' => $validated['name'],
@@ -164,11 +165,32 @@ new #[Title('Staff')] class extends Component
 
         Gate::authorize('update', $staffMember);
 
+        $this->ensureWithinPlanLimit($staffMember, true);
+
         $staffMember->update(['is_active' => true]);
 
         unset($this->staffMembers);
 
         Flux::toast(variant: 'success', text: __('Staff member reactivated.'));
+    }
+
+    /**
+     * Plan limit (phase 4): the number of active professionals depends on
+     * the clinic's plan. Deactivated professionals do not count.
+     */
+    private function ensureWithinPlanLimit(?Staff $staffMember, bool $willBeActive): void
+    {
+        if (! \App\Models\Subscription::enforced() || ! $willBeActive || ($staffMember?->is_active ?? false)) {
+            return;
+        }
+
+        $limit = app(\App\Actions\Billing\SubscriptionManager::class)->for($this->team)->planConfig()['staff_limit'];
+
+        if ($limit !== null && Staff::query()->where('is_active', true)->count() >= $limit) {
+            throw ValidationException::withMessages([
+                'name' => __('Your plan allows up to :limit active professionals. Upgrade your plan in Subscription to add more.', ['limit' => $limit]),
+            ]);
+        }
     }
 
     /**

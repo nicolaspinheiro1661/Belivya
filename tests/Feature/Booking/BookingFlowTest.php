@@ -10,7 +10,6 @@ use App\Models\Service;
 use App\Models\Staff;
 use App\Models\Team;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -168,9 +167,9 @@ test('a slot that has moved into the past fails validation', function () {
 test('a service of another tenant cannot be chosen', function () {
     $foreignService = Service::factory()->create(['team_id' => Team::factory()->create()->id]);
 
-    Livewire::test('pages::booking.show', ['tenant' => $this->team->slug])
-        ->call('chooseService', $foreignService->id);
-})->throws(ModelNotFoundException::class);
+    expectNotFound(fn () => Livewire::test('pages::booking.show', ['tenant' => $this->team->slug])
+        ->call('chooseService', $foreignService->id));
+});
 
 test('the slot list excludes a just-booked slot on refresh', function () {
     $component = Livewire::test('pages::booking.show', ['tenant' => $this->team->slug])

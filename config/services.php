@@ -36,6 +36,15 @@ return [
     ],
 
     /*
+     * Scheduler/queue trigger for serverless hosting (Vercel Schedules send
+     * "Authorization: Bearer <CRON_SECRET>").
+     */
+    'cron' => [
+        'secret' => env('CRON_SECRET'),
+        'queue_seconds' => (int) env('CRON_QUEUE_SECONDS', 45),
+    ],
+
+    /*
      * WhatsApp Business Platform, Cloud API (Meta). Each clinic stores its
      * own phone number id and access token in the clinic settings; the app
      * secret and verify token below belong to the Belivya Meta app that

@@ -15,7 +15,6 @@ use App\Models\TeamInvitation;
 use App\Models\TimeOff;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
@@ -254,10 +253,8 @@ describe('staff and services isolation (Epic 04)', function () {
 
         // The tenant scope hides foreign records entirely, so reads and
         // mutations fail with a not-found (rendered as a 404 over HTTP).
-        expect(fn () => $component()->call('editStaff', $staffB->id))
-            ->toThrow(ModelNotFoundException::class);
-        expect(fn () => $component()->call('deactivateStaff', $staffB->id))
-            ->toThrow(ModelNotFoundException::class);
+        expectNotFound(fn () => $component()->call('editStaff', $staffB->id));
+        expectNotFound(fn () => $component()->call('deactivateStaff', $staffB->id));
 
         expect($staffB->fresh()->is_active)->toBeTrue();
     });
@@ -270,10 +267,8 @@ describe('staff and services isolation (Epic 04)', function () {
 
         $component = fn () => Livewire::test('pages::services.index', ['current_team' => $this->teamA]);
 
-        expect(fn () => $component()->call('editService', $serviceB->id))
-            ->toThrow(ModelNotFoundException::class);
-        expect(fn () => $component()->call('archiveService', $serviceB->id))
-            ->toThrow(ModelNotFoundException::class);
+        expectNotFound(fn () => $component()->call('editService', $serviceB->id));
+        expectNotFound(fn () => $component()->call('archiveService', $serviceB->id));
 
         expect($serviceB->fresh()->is_active)->toBeTrue();
     });
@@ -340,8 +335,7 @@ describe('availability isolation (Epic 05)', function () {
         // the mount query (fail-closed tenant scope, rendered as 404).
         app(CurrentTenant::class)->set($this->teamA);
 
-        expect(fn () => Livewire::test('pages::staff.availability', ['current_team' => $this->teamA, 'staff' => $this->staffB->id]))
-            ->toThrow(ModelNotFoundException::class);
+        expectNotFound(fn () => Livewire::test('pages::staff.availability', ['current_team' => $this->teamA, 'staff' => $this->staffB->id]));
 
         // Even if the record resolves (defense in depth with tenant B's
         // context), the policy denies the non-member outright.
@@ -402,10 +396,8 @@ describe('customers and appointments isolation (Epic 06)', function () {
     test('a direct findOrFail on tenant B records under tenant A context fails', function () {
         app(CurrentTenant::class)->set($this->teamA);
 
-        expect(fn () => Customer::query()->findOrFail($this->customerB->id))
-            ->toThrow(ModelNotFoundException::class);
-        expect(fn () => Appointment::query()->findOrFail($this->appointmentB->id))
-            ->toThrow(ModelNotFoundException::class);
+        expectNotFound(fn () => Customer::query()->findOrFail($this->customerB->id));
+        expectNotFound(fn () => Appointment::query()->findOrFail($this->appointmentB->id));
     });
 });
 
@@ -448,14 +440,10 @@ describe('appointment management isolation (Epic 07)', function () {
 
         // The tenant scope hides foreign records entirely, so reads and
         // mutations fail with a not-found (rendered as a 404 over HTTP).
-        expect(fn () => $component()->call('openDetail', $this->appointmentB->id))
-            ->toThrow(ModelNotFoundException::class);
-        expect(fn () => $component()->call('transitionStatus', $this->appointmentB->id, 'cancelled'))
-            ->toThrow(ModelNotFoundException::class);
-        expect(fn () => $component()->call('openRescheduleModal', $this->appointmentB->id))
-            ->toThrow(ModelNotFoundException::class);
-        expect(fn () => $component()->call('openCancelModal', $this->appointmentB->id))
-            ->toThrow(ModelNotFoundException::class);
+        expectNotFound(fn () => $component()->call('openDetail', $this->appointmentB->id));
+        expectNotFound(fn () => $component()->call('transitionStatus', $this->appointmentB->id, 'cancelled'));
+        expectNotFound(fn () => $component()->call('openRescheduleModal', $this->appointmentB->id));
+        expectNotFound(fn () => $component()->call('openCancelModal', $this->appointmentB->id));
 
         $untouched = $this->appointmentB->fresh();
 

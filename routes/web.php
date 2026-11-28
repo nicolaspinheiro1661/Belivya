@@ -1,9 +1,14 @@
 <?php
 
+use App\Http\Controllers\BillingReturnController;
+use App\Http\Controllers\CronController;
+use App\Http\Controllers\DataRequestVerificationController;
 use App\Http\Controllers\FinanceExportController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\MercadoPagoWebhookController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\WhatsAppWebhookController;
+use App\Http\Middleware\EnsureActiveSubscription;
 use App\Http\Middleware\EnsureTeamMembership;
 use App\Http\Middleware\ResolvePublicTenant;
 use Illuminate\Support\Facades\Route;
@@ -14,9 +19,13 @@ Route::view('pricing', 'marketing.pricing')->name('pricing');
 Route::view('docs', 'marketing.docs')->name('docs');
 Route::view('open-source', 'marketing.open-source')->name('open-source');
 Route::view('privacy', 'marketing.privacy')->name('privacy');
+Route::view('terms', 'marketing.terms')->name('terms');
 Route::view('imprint', 'marketing.imprint')->name('imprint');
 
 Route::get('health', HealthController::class)->name('health');
+
+// Scheduler + queue trigger for serverless hosting (Vercel Schedules).
+Route::get('internal/cron', CronController::class)->name('internal.cron');
 
 // Search engines (phase 3): robots.txt and the clinic sitemap.
 Route::get('robots.txt', [SeoController::class, 'robots'])->name('robots');
@@ -28,9 +37,19 @@ Route::post('webhooks/whatsapp', [WhatsAppWebhookController::class, 'receive'])
     ->middleware('throttle:240,1')
     ->name('webhooks.whatsapp.receive');
 
+// Mercado Pago subscription notifications (signature verified in the controller).
+Route::post('webhooks/mercadopago', MercadoPagoWebhookController::class)
+    ->middleware('throttle:240,1')
+    ->name('webhooks.mercadopago');
+
 // Customer self-service entry point: the token is the credential, no auth
 // and no tenant slug involved (SEC-TOKEN, pages.md §Customer self-service).
 Route::livewire('manage/{token}', 'pages::booking.manage')->name('booking.manage');
+
+// LGPD: confirm a data subject request from the emailed link.
+Route::get('privacy-request/verify/{token}', DataRequestVerificationController::class)
+    ->middleware('throttle:20,1')
+    ->name('privacy.request.verify');
 
 // Re-register Fortify's reset-link endpoint with an IP throttle (SEC-RATE-1);
 // Fortify only consults its limiter config for login and two-factor. This
@@ -40,8 +59,10 @@ Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
     ->name('password.email');
 
 Route::prefix('{current_team}')
-    ->middleware(['auth', 'verified', EnsureTeamMembership::class])
+    ->middleware(['auth', 'verified', EnsureTeamMembership::class, EnsureActiveSubscription::class])
     ->group(function () {
+        Route::livewire('billing', 'pages::billing.index')->name('billing.index');
+        Route::get('billing/return', BillingReturnController::class)->name('billing.return');
         Route::livewire('dashboard', 'pages::dashboard.index')->name('dashboard');
         Route::livewire('staff', 'pages::staff.index')->name('staff.index');
         Route::livewire('staff/{staff}/availability', 'pages::staff.availability')->name('staff.availability');
@@ -53,6 +74,7 @@ Route::prefix('{current_team}')
         Route::livewire('finance', 'pages::finance.index')->name('finance.index');
         Route::get('finance/export', FinanceExportController::class)->name('finance.export');
         Route::livewire('clinic', 'pages::clinic.settings')->name('clinic.settings');
+        Route::livewire('privacy', 'pages::privacy.requests')->name('privacy.requests');
     });
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -67,5 +89,6 @@ require __DIR__.'/settings.php';
 // (ARCH-ROUTING-4/5, App\Rules\TeamName).
 Route::middleware(ResolvePublicTenant::class)->group(function () {
     Route::livewire('{tenant}', 'pages::booking.show')->name('booking.show');
+    Route::livewire('{tenant}/privacy-request', 'pages::privacy.request')->name('privacy.request');
     Route::livewire('{tenant}/book/confirmed/{token}', 'pages::booking.confirmed')->name('booking.confirmed');
 });

@@ -58,6 +58,22 @@
                 viewable
             />
 
+            <!-- LGPD consent: links live outside the label so screen readers
+                 reach them (a label with links would be hidden by Flux). -->
+            <div class="space-y-1">
+                <div class="flex items-start gap-2">
+                    <input id="register-terms" type="checkbox" name="terms" value="1" @checked(old('terms')) required data-test="register-terms"
+                        class="mt-0.5 size-4 shrink-0 rounded border-zinc-300 accent-[var(--color-accent)] focus:outline-2 focus:outline-offset-2 focus:outline-brand-600" />
+                    <label for="register-terms" class="text-sm text-zinc-800 dark:text-white">{{ __('I have read and accept the Terms of Use and the Privacy Policy.') }}</label>
+                </div>
+                <p class="ps-6 text-sm text-zinc-600 dark:text-zinc-400">
+                    <a href="{{ route('terms') }}" target="_blank" class="font-medium underline">{{ __('Terms of Use') }}</a>
+                    &middot;
+                    <a href="{{ route('privacy') }}" target="_blank" class="font-medium underline">{{ __('Privacy Policy') }}</a>
+                </p>
+            </div>
+            <flux:error name="terms" />
+
             <div class="flex items-center justify-end">
                 <flux:button type="submit" variant="primary" class="w-full" data-test="register-user-button">
                     {{ __('Create account') }}

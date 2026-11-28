@@ -52,6 +52,8 @@ class Customer extends TenantModel
     {
         return [
             'whatsapp_opt_in_at' => 'datetime',
+            // LGPD: may contain health information (encrypted with APP_KEY).
+            'notes' => 'encrypted',
         ];
     }
 

@@ -48,6 +48,6 @@ test('a reserved name never becomes a shadowing tenant slug', function () {
     expect($team->slug)->not->toBe('pricing');
 
     // The static page still wins, the tenant is reachable at its real slug.
-    $this->get('/pricing')->assertOk()->assertSee('One plan. Everything included.');
+    $this->get('/pricing')->assertOk()->assertSee('Frequently asked questions');
     $this->get('/'.$team->slug)->assertOk()->assertSee('Pricing');
 });

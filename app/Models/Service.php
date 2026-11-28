@@ -89,7 +89,7 @@ class Service extends TenantModel
      */
     public function imageUrl(): ?string
     {
-        return $this->image_path === null ? null : Storage::disk('public')->url($this->image_path);
+        return $this->image_path === null ? null : Storage::disk(config('filesystems.public_images_disk', 'public'))->url($this->image_path);
     }
 
     /**

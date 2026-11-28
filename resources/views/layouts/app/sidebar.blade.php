@@ -54,6 +54,14 @@
                         <flux:sidebar.item icon="building-storefront" :href="route('clinic.settings')" :current="request()->routeIs('clinic.settings')" wire:navigate>
                             {{ __('Clinic settings') }}
                         </flux:sidebar.item>
+
+                        <flux:sidebar.item icon="shield-check" :href="route('privacy.requests')" :current="request()->routeIs('privacy.requests')" wire:navigate>
+                            {{ __('Privacy (LGPD)') }}
+                        </flux:sidebar.item>
+
+                        <flux:sidebar.item icon="credit-card" :href="route('billing.index')" :current="request()->routeIs('billing.*')" wire:navigate>
+                            {{ __('Subscription') }}
+                        </flux:sidebar.item>
                     </flux:sidebar.group>
                 @endif
             </flux:sidebar.nav>

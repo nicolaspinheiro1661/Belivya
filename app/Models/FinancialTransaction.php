@@ -132,6 +132,7 @@ class FinancialTransaction extends TenantModel
             'payment_method' => PaymentMethod::class,
             'amount_minor' => 'integer',
             'occurred_on' => 'date',
+            'notes' => 'encrypted',
         ];
     }
 }

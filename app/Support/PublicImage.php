@@ -36,12 +36,12 @@ final class PublicImage
         $optimised = self::downscale($file->getRealPath(), $extension, $maxDimension);
 
         if ($optimised !== null) {
-            Storage::disk('public')->put($directory.'/'.$name, $optimised);
+            Storage::disk(config('filesystems.public_images_disk', 'public'))->put($directory.'/'.$name, $optimised);
 
             return $directory.'/'.$name;
         }
 
-        $path = $file->storeAs($directory, $name, 'public');
+        $path = $file->storeAs($directory, $name, config('filesystems.public_images_disk', 'public'));
 
         if ($path === false) {
             throw new \RuntimeException('The image could not be stored.');
@@ -53,7 +53,7 @@ final class PublicImage
     public static function delete(?string $path): void
     {
         if ($path !== null && $path !== '') {
-            Storage::disk('public')->delete($path);
+            Storage::disk(config('filesystems.public_images_disk', 'public'))->delete($path);
         }
     }
 

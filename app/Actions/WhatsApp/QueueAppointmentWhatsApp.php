@@ -2,10 +2,12 @@
 
 namespace App\Actions\WhatsApp;
 
+use App\Actions\Billing\SubscriptionManager;
 use App\Enums\WhatsAppMessageKind;
 use App\Enums\WhatsAppMessageStatus;
 use App\Jobs\SendWhatsAppMessage;
 use App\Models\Appointment;
+use App\Models\Subscription;
 use App\Models\Team;
 use App\Models\WhatsAppMessage;
 use App\Support\PhoneNumber;
@@ -39,6 +41,16 @@ class QueueAppointmentWhatsApp
 
         if (! $team->whatsAppApiReady() || $template === null || $customer->whatsapp_opt_in_at === null || $to === null) {
             return null;
+        }
+
+        // Automatic WhatsApp messages are a feature of the paid plans that
+        // include it; with access lapsed, nothing is sent.
+        if (Subscription::enforced()) {
+            $subscription = app(SubscriptionManager::class)->for($team);
+
+            if (! $subscription->hasAccess() || ! $subscription->planConfig()['whatsapp']) {
+                return null;
+            }
         }
 
         $startsAt = CarbonImmutable::parse($appointment->starts_at)->setTimezone($team->timezone);

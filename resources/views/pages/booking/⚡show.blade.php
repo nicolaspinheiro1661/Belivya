@@ -165,8 +165,20 @@ new #[Layout('layouts::booking')] class extends Component
         ];
     }
 
+    /**
+     * Online booking is open while the clinic's subscription gives access.
+     */
+    #[Computed]
+    public function bookingOpen(): bool
+    {
+        return ! \App\Models\Subscription::enforced()
+            || app(\App\Actions\Billing\SubscriptionManager::class)->for($this->team)->hasAccess();
+    }
+
     public function chooseService(int $serviceId): void
     {
+        abort_unless($this->bookingOpen, 403);
+
         $service = Service::query()->bookable()->findOrFail($serviceId);
 
         $this->serviceId = $service->id;
@@ -730,7 +742,11 @@ new #[Layout('layouts::booking')] class extends Component
                     </div>
                 </div>
 
-                @if ($this->services->isEmpty())
+                @if (! $this->bookingOpen)
+                    <flux:text class="mt-8" data-test="booking-closed">
+                        {{ __('Online booking is temporarily unavailable. Please contact the clinic.') }}
+                    </flux:text>
+                @elseif ($this->services->isEmpty())
                     <flux:text class="mt-8" data-test="booking-empty-state">
                         {{ __('Online booking is not available yet. Please check back later.') }}
                     </flux:text>
@@ -847,6 +863,11 @@ new #[Layout('layouts::booking')] class extends Component
                                 <dd><a href="{{ $whatsAppLink }}" target="_blank" rel="noopener" class="text-zinc-900 hover:underline dark:text-white">{{ $team->whatsapp }}</a></dd>
                             </div>
                         @endif
+                        <div class="flex gap-3">
+                            <dt class="sr-only">{{ __('Privacy and your data') }}</dt>
+                            <flux:icon.shield-check class="mt-0.5 size-5 shrink-0 text-brand-700 dark:text-brand-300" />
+                            <dd><a href="{{ route('privacy.request', ['tenant' => $team->slug]) }}" class="text-zinc-900 hover:underline dark:text-white" data-test="clinic-privacy-link">{{ __('Privacy and your data') }}</a></dd>
+                        </div>
                         @if ($team->contact_email)
                             <div class="flex gap-3">
                                 <dt class="sr-only">{{ __('Email') }}</dt>
@@ -1103,6 +1124,11 @@ new #[Layout('layouts::booking')] class extends Component
                         <flux:error name="booking" />
 
                         <flux:button variant="primary" type="submit" class="mt-2 w-full !rounded-full !py-3" data-test="booking-confirm-button">{{ __('Confirm booking') }}</flux:button>
+
+                        <p class="mt-3 text-center text-xs text-zinc-500 dark:text-zinc-400" data-test="booking-privacy-notice">
+                            {{ __('By confirming, you agree that :clinic uses your data to manage this appointment, as described in the', ['clinic' => $team->name]) }}
+                            <a href="{{ route('privacy') }}" target="_blank" class="underline">{{ __('Privacy Policy') }}</a>.
+                        </p>
                     </form>
                 @endif
 

@@ -26,9 +26,14 @@ class CreateNewUser implements CreatesNewUsers
      */
     public function create(array $input): User
     {
+        // LGPD: an account can only be created after accepting the Terms of
+        // Use and the Privacy Policy; the accepted versions are recorded.
         Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
+            'terms' => ['accepted'],
+        ], [
+            'terms.accepted' => __('You need to accept the Terms of Use and the Privacy Policy to create an account.'),
         ])->validate();
 
         return DB::transaction(function () use ($input) {
@@ -36,6 +41,9 @@ class CreateNewUser implements CreatesNewUsers
                 'name' => $input['name'],
                 'email' => $input['email'],
                 'password' => $input['password'],
+                'terms_accepted_at' => now(),
+                'terms_version' => config('belivya.legal.terms_version'),
+                'privacy_version' => config('belivya.legal.privacy_version'),
             ]);
 
             $this->createTeam->handle($user, $user->personalTeamName(), isPersonal: true);

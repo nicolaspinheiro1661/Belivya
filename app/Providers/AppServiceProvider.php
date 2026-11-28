@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Data\CurrentTenant;
+use App\Http\Middleware\EnsureActiveSubscription;
 use App\Http\Middleware\EnsureTeamMembership;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
@@ -33,6 +34,7 @@ class AppServiceProvider extends ServiceProvider
         // when component actions run (SEC-TENANT, ADR-0002).
         Livewire::addPersistentMiddleware([
             EnsureTeamMembership::class,
+            EnsureActiveSubscription::class,
         ]);
     }
 

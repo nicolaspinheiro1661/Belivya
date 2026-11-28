@@ -102,7 +102,7 @@ class Staff extends TenantModel
      */
     public function photoUrl(): ?string
     {
-        return $this->photo_path === null ? null : Storage::disk('public')->url($this->photo_path);
+        return $this->photo_path === null ? null : Storage::disk(config('filesystems.public_images_disk', 'public'))->url($this->photo_path);
     }
 
     /**

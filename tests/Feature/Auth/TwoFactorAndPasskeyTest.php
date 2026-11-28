@@ -4,7 +4,6 @@ use App\Models\User;
 use App\Notifications\Auth\QueuedResetPassword;
 use App\Notifications\Auth\QueuedVerifyEmail;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use PragmaRX\Google2FA\Google2FA;
@@ -157,8 +156,7 @@ test('a user cannot delete another users passkey', function () {
 
     $this->actingAs($intruder)->withSession(passwordConfirmed());
 
-    expect(fn () => Livewire::test('pages::settings.security')->call('confirmDelete', $passkey->id))
-        ->toThrow(ModelNotFoundException::class);
+    expectNotFound(fn () => Livewire::test('pages::settings.security')->call('confirmDelete', $passkey->id));
 
     expect($owner->passkeys()->count())->toBe(1);
 });

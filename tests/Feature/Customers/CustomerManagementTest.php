@@ -10,7 +10,6 @@ use App\Models\Service;
 use App\Models\Staff;
 use App\Models\Team;
 use App\Models\User;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Livewire\Livewire;
 
 /**
@@ -230,8 +229,7 @@ test('a client of another clinic is a plain 404', function () {
 
     // The tenant scope hides foreign rows: Livewire actions fail with a
     // not-found, rendered as a 404 over HTTP.
-    expect(fn () => Livewire::actingAs($this->owner)
+    expectNotFound(fn () => Livewire::actingAs($this->owner)
         ->test('pages::customers.index', ['current_team' => $this->team])
-        ->call('editCustomer', $foreign->id))
-        ->toThrow(ModelNotFoundException::class);
+        ->call('editCustomer', $foreign->id));
 });

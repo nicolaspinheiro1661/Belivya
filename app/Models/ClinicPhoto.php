@@ -26,7 +26,7 @@ class ClinicPhoto extends TenantModel
 
     public function url(): string
     {
-        return Storage::disk('public')->url($this->path);
+        return Storage::disk(config('filesystems.public_images_disk', 'public'))->url($this->path);
     }
 
     /**

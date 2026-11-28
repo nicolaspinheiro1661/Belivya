@@ -1,6 +1,8 @@
 <?php
 
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Features\SupportTesting\Testable;
 use Tests\TestCase;
 
 /*
@@ -47,4 +49,29 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/*
+|--------------------------------------------------------------------------
+| Tenant isolation helper
+|--------------------------------------------------------------------------
+|
+| A record of another tenant must be invisible: depending on the Livewire
+| version, the not-found surfaces either as a thrown ModelNotFoundException
+| or as a 404 response on the component. Both mean "hidden".
+|
+*/
+
+function expectNotFound(callable $action): void
+{
+    try {
+        $result = $action();
+    } catch (ModelNotFoundException|Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
+        expect(true)->toBeTrue();
+
+        return;
+    }
+
+    expect($result)->toBeInstanceOf(Testable::class);
+    $result->assertNotFound();
 }
