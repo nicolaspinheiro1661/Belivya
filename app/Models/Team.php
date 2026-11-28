@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Concerns\GeneratesUniqueTeamSlugs;
 use App\Enums\BrandColor;
 use App\Enums\TeamRole;
+use App\Enums\WhatsAppMessageKind;
+use App\Support\PhoneNumber;
 use Database\Factories\TeamFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
@@ -15,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
@@ -38,6 +41,19 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $logo_path
  * @property BrandColor $brand_color
  * @property array<int, array{open: bool, start: string, end: string}>|null $opening_hours
+ * @property string|null $description
+ * @property string|null $whatsapp
+ * @property string|null $cover_photo_path
+ * @property string|null $seo_title
+ * @property string|null $seo_description
+ * @property bool $whatsapp_enabled
+ * @property string|null $whatsapp_phone_number_id
+ * @property string|null $whatsapp_access_token
+ * @property string $whatsapp_template_language
+ * @property string|null $whatsapp_template_confirmation
+ * @property string|null $whatsapp_template_reminder
+ * @property string|null $whatsapp_template_cancellation
+ * @property-read Collection<int, ClinicPhoto> $photos
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
@@ -66,9 +82,28 @@ use Illuminate\Support\Facades\Storage;
     'logo_path',
     'brand_color',
     'opening_hours',
+    'description',
+    'whatsapp',
+    'cover_photo_path',
+    'seo_title',
+    'seo_description',
+    'whatsapp_enabled',
+    'whatsapp_phone_number_id',
+    'whatsapp_access_token',
+    'whatsapp_template_language',
+    'whatsapp_template_confirmation',
+    'whatsapp_template_reminder',
+    'whatsapp_template_cancellation',
 ])]
 class Team extends Model
 {
+    /**
+     * The WhatsApp access token is a credential: never serialised.
+     *
+     * @var list<string>
+     */
+    protected $hidden = ['whatsapp_access_token'];
+
     /** @use HasFactory<TeamFactory> */
     use GeneratesUniqueTeamSlugs, HasFactory, SoftDeletes;
 
@@ -88,6 +123,8 @@ class Team extends Model
         'reminder_lead_time_hours' => 24,
         'requires_approval' => false,
         'brand_color' => 'gold',
+        'whatsapp_enabled' => false,
+        'whatsapp_template_language' => 'pt_BR',
     ];
 
     /**
@@ -173,6 +210,93 @@ class Team extends Model
     }
 
     /**
+     * Public URL of the cover photo shown at the top of the clinic page.
+     */
+    public function coverUrl(): ?string
+    {
+        return $this->cover_photo_path === null ? null : Storage::disk('public')->url($this->cover_photo_path);
+    }
+
+    /**
+     * The clinic's public gallery, in display order.
+     *
+     * @return HasMany<ClinicPhoto, $this>
+     */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(ClinicPhoto::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
+     * Click-to-chat link to the clinic's WhatsApp, with a prefilled message.
+     */
+    public function whatsAppLink(?string $message = null): ?string
+    {
+        return PhoneNumber::whatsAppLink($this->whatsapp, $message ?? __('Hello! I found :clinic on Belivya and would like more information.', ['clinic' => $this->name]));
+    }
+
+    /**
+     * Whether automatic WhatsApp messages can be sent: enabled and the
+     * Cloud API credentials are present.
+     */
+    public function whatsAppApiReady(): bool
+    {
+        return $this->whatsapp_enabled
+            && filled($this->whatsapp_phone_number_id)
+            && filled($this->whatsapp_access_token);
+    }
+
+    /**
+     * Template configured for a message kind, or null when not set up.
+     */
+    public function whatsAppTemplate(WhatsAppMessageKind $kind): ?string
+    {
+        $template = match ($kind) {
+            WhatsAppMessageKind::Confirmation => $this->whatsapp_template_confirmation,
+            WhatsAppMessageKind::Reminder => $this->whatsapp_template_reminder,
+            WhatsAppMessageKind::Cancellation => $this->whatsapp_template_cancellation,
+        };
+
+        return filled($template) ? $template : null;
+    }
+
+    /**
+     * Search engine title for the public page.
+     */
+    public function seoTitle(): string
+    {
+        if (filled($this->seo_title)) {
+            return $this->seo_title;
+        }
+
+        return $this->address_city
+            ? __(':clinic | Aesthetic clinic in :city', ['clinic' => $this->name, 'city' => $this->address_city])
+            : __(':clinic | Book online', ['clinic' => $this->name]);
+    }
+
+    /**
+     * Search engine description for the public page (max ~160 chars).
+     *
+     * @param  list<string>  $serviceNames
+     */
+    public function seoDescription(array $serviceNames = []): string
+    {
+        if (filled($this->seo_description)) {
+            return $this->seo_description;
+        }
+
+        if (filled($this->description)) {
+            return Str::limit(preg_replace('/\s+/', ' ', strip_tags($this->description)) ?? '', 157);
+        }
+
+        $services = collect($serviceNames)->take(3)->implode(', ');
+
+        return Str::limit(trim(__('Book online at :clinic', ['clinic' => $this->name])
+            .($services !== '' ? ': '.$services : '')
+            .($this->address_city ? ' - '.$this->address_city : '').'.'), 157);
+    }
+
+    /**
      * One-line postal address for display, or null when nothing is filled.
      */
     public function formattedAddress(): ?string
@@ -230,6 +354,8 @@ class Team extends Model
             'requires_approval' => 'boolean',
             'brand_color' => BrandColor::class,
             'opening_hours' => 'array',
+            'whatsapp_enabled' => 'boolean',
+            'whatsapp_access_token' => 'encrypted',
         ];
     }
 

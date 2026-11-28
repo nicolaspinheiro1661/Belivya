@@ -129,6 +129,13 @@ class BookAppointment
 
         $customer->name = $request->customerName;
         $customer->phone = $request->customerPhone ?? $customer->phone;
+
+        if ($request->whatsappOptIn !== null) {
+            $customer->whatsapp_opt_in_at = $request->whatsappOptIn
+                ? ($customer->whatsapp_opt_in_at ?? now())
+                : null;
+        }
+
         $customer->save();
 
         return $customer;

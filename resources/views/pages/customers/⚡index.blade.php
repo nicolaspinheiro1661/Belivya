@@ -41,6 +41,9 @@ new #[Title('Customers')] class extends Component
 
     public string $notes = '';
 
+    /** The client agreed to receive WhatsApp messages about appointments. */
+    public bool $whatsappOptIn = false;
+
     public function mount(Team $current_team): void
     {
         $this->team = $current_team->refresh();
@@ -73,6 +76,7 @@ new #[Title('Customers')] class extends Component
         $this->phone = $customer->phone ?? '';
         $this->email = $customer->email ?? '';
         $this->notes = $customer->notes ?? '';
+        $this->whatsappOptIn = $customer->whatsapp_opt_in_at !== null;
         $this->resetErrorBag();
 
         Flux::modal('customer-form')->show();
@@ -100,6 +104,7 @@ new #[Title('Customers')] class extends Component
                 Rule::unique('customers', 'email')->where('team_id', $this->team->id)->ignore($this->customerId),
             ],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'whatsappOptIn' => ['boolean'],
         ], [
             'phone.required_without' => __('Enter a phone number or an email.'),
             'email.required_without' => __('Enter a phone number or an email.'),
@@ -112,6 +117,9 @@ new #[Title('Customers')] class extends Component
             'phone' => filled($validated['phone']) ? trim($validated['phone']) : null,
             'email' => filled($validated['email']) ? $validated['email'] : null,
             'notes' => filled($validated['notes']) ? $validated['notes'] : null,
+            'whatsapp_opt_in_at' => $validated['whatsappOptIn'] && filled($validated['phone'])
+                ? ($customer?->whatsapp_opt_in_at ?? now())
+                : null,
         ];
 
         if ($customer === null) {
@@ -129,7 +137,7 @@ new #[Title('Customers')] class extends Component
 
     private function resetForm(): void
     {
-        $this->reset('customerId', 'name', 'phone', 'email', 'notes');
+        $this->reset('customerId', 'name', 'phone', 'email', 'notes', 'whatsappOptIn');
         $this->resetErrorBag();
     }
 
@@ -283,6 +291,8 @@ new #[Title('Customers')] class extends Component
                     </div>
 
                     <flux:textarea wire:model="notes" :label="__('Administrative notes')" rows="4" :description="__('Visible to your team only, never to the client.')" data-test="customer-notes-input" />
+
+                    <flux:checkbox wire:model="whatsappOptIn" :label="__('The client agreed to receive WhatsApp messages')" :description="__('Needed for automatic confirmations and reminders on WhatsApp. Requires a phone number.')" data-test="customer-whatsapp-optin" />
                 </div>
 
                 <div class="flex justify-end space-x-2 rtl:space-x-reverse">

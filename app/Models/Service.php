@@ -81,7 +81,7 @@ class Service extends TenantModel
             return null;
         }
 
-        return Number::currency($this->price_minor / 100, in: $currency) ?: null;
+        return Number::currency($this->price_minor / 100, in: $currency, locale: app()->getLocale()) ?: null;
     }
 
     /**

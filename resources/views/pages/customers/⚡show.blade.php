@@ -44,6 +44,9 @@ new #[Title('Client')] class extends Component
 
     public string $notes = '';
 
+    /** The client agreed to receive WhatsApp messages about appointments. */
+    public bool $whatsappOptIn = false;
+
     public function mount(Team $current_team, string $customer): void
     {
         $this->team = $current_team->refresh();
@@ -71,6 +74,7 @@ new #[Title('Client')] class extends Component
         $this->phone = $this->customer->phone ?? '';
         $this->email = $this->customer->email ?? '';
         $this->notes = $this->customer->notes ?? '';
+        $this->whatsappOptIn = $this->customer->whatsapp_opt_in_at !== null;
         $this->resetErrorBag();
 
         Flux::modal('customer-form')->show();
@@ -96,6 +100,7 @@ new #[Title('Client')] class extends Component
                 Rule::unique('customers', 'email')->where('team_id', $this->team->id)->ignore($customer->id),
             ],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'whatsappOptIn' => ['boolean'],
         ], [
             'phone.required_without' => __('Enter a phone number or an email.'),
             'email.required_without' => __('Enter a phone number or an email.'),
@@ -108,6 +113,9 @@ new #[Title('Client')] class extends Component
             'phone' => filled($validated['phone']) ? trim($validated['phone']) : null,
             'email' => filled($validated['email']) ? $validated['email'] : null,
             'notes' => filled($validated['notes']) ? $validated['notes'] : null,
+            'whatsapp_opt_in_at' => $validated['whatsappOptIn'] && filled($validated['phone'])
+                ? ($customer->whatsapp_opt_in_at ?? now())
+                : null,
         ]);
 
         unset($this->customer);
@@ -365,6 +373,8 @@ new #[Title('Client')] class extends Component
                         <flux:input wire:model="email" type="email" :label="__('Email')" />
                     </div>
                     <flux:textarea wire:model="notes" :label="__('Administrative notes')" rows="4" :description="__('Visible to your team only, never to the client.')" />
+
+                    <flux:checkbox wire:model="whatsappOptIn" :label="__('The client agreed to receive WhatsApp messages')" :description="__('Needed for automatic confirmations and reminders on WhatsApp. Requires a phone number.')" data-test="customer-whatsapp-optin" />
                 </div>
 
                 <div class="flex justify-end space-x-2 rtl:space-x-reverse">

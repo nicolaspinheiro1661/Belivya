@@ -34,6 +34,22 @@ Identidade visual e regras de marca: [`docs/brand.md`](docs/brand.md).
   de funcionamento e cor de destaque, aplicados ao sistema e à página
   pública de agendamento.
 
+- **Página pública de cada clínica** (`belivya.com.br/slug-da-clinica`):
+  capa, logotipo, descrição, procedimentos com preço e imagem, equipe com
+  fotos, galeria, endereço com link para o mapa, horário de funcionamento e
+  botão de WhatsApp. O agendamento online acontece na própria página
+  (procedimento, profissional, dia, horário, dados e confirmação), pensado
+  primeiro para celular, com animações suaves que respeitam a preferência
+  de movimento reduzido.
+- **WhatsApp Business (API oficial da Meta)**: confirmação, lembrete e aviso
+  de cancelamento para clientes que aceitaram receber, com histórico do
+  status real (enviada, entregue, lida, falhou) vindo do webhook. Nada é
+  simulado. Configuração passo a passo em
+  [`docs/whatsapp.md`](docs/whatsapp.md).
+- **SEO**: título, descrição, URL canônica, Open Graph e dados estruturados
+  schema.org (`BeautySalon`) por clínica, `sitemap.xml` e `robots.txt`;
+  páginas pessoais (confirmação, gerenciar) ficam fora do Google.
+
 A interface está em português (`lang/pt_BR.json`, `APP_LOCALE=pt_BR`); os
 testes rodam em inglês (`phpunit.xml`). Imagens enviadas ficam no disco
 `public`: rode `php artisan storage:link` uma vez em cada instalação.

@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Actions\WhatsApp\QueueAppointmentWhatsApp;
 use App\Enums\AppointmentStatus;
+use App\Enums\WhatsAppMessageKind;
 use App\Mail\AppointmentReminderMail;
 use App\Models\Appointment;
 use Carbon\CarbonImmutable;
@@ -35,6 +37,9 @@ class SendAppointmentReminders extends Command
             if (! $this->claimReminder($appointment)) {
                 continue;
             }
+
+            // WhatsApp reminder for clients who opted in (no-op otherwise).
+            app(QueueAppointmentWhatsApp::class)->handle($appointment, WhatsAppMessageKind::Reminder);
 
             // Clients registered without email (phone only) get no mail;
             // the claim still marks the reminder as handled.

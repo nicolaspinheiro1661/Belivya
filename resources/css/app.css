@@ -99,3 +99,88 @@ select:focus[data-flux-control] {
     font-weight: 600;
     letter-spacing: 0.06em;
 }
+
+/*
+ * Belivya motion (phase 3): short, soft entrances and lifts. Everything is
+ * transform/opacity only (compositor friendly) and switched off for people
+ * who ask for reduced motion.
+ */
+@keyframes belivya-fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes belivya-fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@utility animate-fade-up {
+    animation: belivya-fade-up 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-fade-in {
+    animation: belivya-fade-in 600ms ease-out both;
+}
+
+/* Hover lift only on devices with a real pointer: touch screens would keep
+   a "sticky" hover state after a tap. */
+@utility lift {
+    transition: box-shadow 220ms ease, border-color 220ms ease;
+
+    @media (hover: hover) and (pointer: fine) {
+        transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease, border-color 220ms ease;
+
+        &:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 14px 30px -18px rgb(43 32 15 / 0.35);
+        }
+    }
+}
+
+/* Only hidden once JavaScript is running, so content never stays invisible. */
+.js-reveal [data-reveal] {
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 600ms ease-out, transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.js-reveal [data-reveal].is-visible {
+    opacity: 1;
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-fade-up,
+    .animate-fade-in {
+        animation: none;
+    }
+
+    .lift,
+    .lift:hover {
+        transition: none;
+        transform: none;
+    }
+
+    .js-reveal [data-reveal] {
+        opacity: 1;
+        transform: none;
+        transition: none;
+    }
+
+    html {
+        scroll-behavior: auto;
+    }
+}

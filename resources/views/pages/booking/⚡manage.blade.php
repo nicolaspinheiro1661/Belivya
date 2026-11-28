@@ -65,7 +65,9 @@ new #[Layout('layouts::booking')] class extends Component
 
     public function rendering(View $view): void
     {
-        $view->title(__('Your appointment').' - '.$this->appointment->team->name);
+        // Personal pages behind a capability link are never indexed.
+        $view->title(__('Your appointment').' - '.$this->appointment->team->name)
+            ->layoutData(['seo' => ['robots' => 'noindex, nofollow']]);
     }
 
     public function cancel(): void

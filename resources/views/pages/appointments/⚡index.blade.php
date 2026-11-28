@@ -359,6 +359,10 @@ new #[Title('Appointments')] class extends Component
 
         $notified = $booked->appointment->customer->email !== null;
 
+        if ($booked->appointment->status === AppointmentStatus::Confirmed) {
+            app(\App\Actions\WhatsApp\QueueAppointmentWhatsApp::class)->handle($booked->appointment, \App\Enums\WhatsAppMessageKind::Confirmation);
+        }
+
         if ($notified) {
             Mail::to($booked->appointment->customer->email)->queue(
                 new AppointmentConfirmationMail($booked->appointment, $booked->rawManageToken),

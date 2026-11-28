@@ -2,7 +2,9 @@
 
 namespace App\Actions\Appointments;
 
+use App\Actions\WhatsApp\QueueAppointmentWhatsApp;
 use App\Enums\AppointmentStatus;
+use App\Enums\WhatsAppMessageKind;
 use App\Mail\AppointmentCancellationMail;
 use App\Models\Appointment;
 use Illuminate\Support\Facades\Mail;
@@ -33,6 +35,14 @@ class TransitionAppointmentStatus
             Mail::to($appointment->customer->email)
                 ->queue(new AppointmentCancellationMail($appointment));
         }
+
+        // WhatsApp notices for clients who opted in (no-op otherwise): a
+        // pending request that gets approved is confirmed now.
+        match ($next) {
+            AppointmentStatus::Cancelled => app(QueueAppointmentWhatsApp::class)->handle($appointment, WhatsAppMessageKind::Cancellation),
+            AppointmentStatus::Confirmed => app(QueueAppointmentWhatsApp::class)->handle($appointment, WhatsAppMessageKind::Confirmation),
+            default => null,
+        };
 
         return $appointment;
     }

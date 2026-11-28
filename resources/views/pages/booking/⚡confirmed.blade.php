@@ -35,7 +35,9 @@ new #[Layout('layouts::booking')] class extends Component
 
     public function rendering(View $view): void
     {
-        $view->title(__('Booking received').' - '.$this->appointment->team->name);
+        // Personal pages behind a capability link are never indexed.
+        $view->title(__('Booking received').' - '.$this->appointment->team->name)
+            ->layoutData(['seo' => ['robots' => 'noindex, nofollow']]);
     }
 
     public function isPendingApproval(): bool
@@ -45,7 +47,7 @@ new #[Layout('layouts::booking')] class extends Component
 }; ?>
 
 <div>
-    <section class="rounded-xl border border-zinc-200 bg-white p-6 text-center shadow-sm sm:p-8 dark:border-zinc-700 dark:bg-zinc-900">
+    <section class="animate-fade-up rounded-2xl border border-zinc-200 bg-white p-6 text-center shadow-sm sm:p-8 dark:border-zinc-700 dark:bg-zinc-900">
         <flux:icon.check-circle class="mx-auto size-12 text-lime-600 dark:text-lime-400" />
 
         <flux:heading size="xl" level="1" class="mt-4 font-display !text-4xl !font-semibold">
@@ -72,6 +74,20 @@ new #[Layout('layouts::booking')] class extends Component
             <a href="{{ route('booking.manage', ['token' => $manageToken]) }}" data-test="manage-appointment-link"
                 class="mt-2 block break-all rounded-md text-sm font-medium text-brand-700 underline hover:text-brand-800 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:text-brand-300 dark:hover:text-brand-200">
                 {{ route('booking.manage', ['token' => $manageToken]) }}
+            </a>
+        </div>
+
+        <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
+            @if ($appointment->team->whatsAppLink())
+                <a href="{{ $appointment->team->whatsAppLink(__('Hello! I just booked :service and have a question.', ['service' => $appointment->service->name])) }}" target="_blank" rel="noopener" data-test="confirmed-whatsapp-link"
+                    class="inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold text-zinc-900 ring-1 ring-zinc-300 hover:ring-brand-400 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:text-white dark:ring-zinc-700">
+                    <flux:icon.chat-bubble-oval-left-ellipsis class="size-5" />
+                    {{ __('Talk to the clinic on WhatsApp') }}
+                </a>
+            @endif
+            <a href="{{ route('booking.show', ['tenant' => $appointment->team->slug]) }}" wire:navigate
+                class="inline-flex items-center justify-center gap-2 rounded-full bg-brand-700 px-5 py-3 text-sm font-semibold text-white hover:bg-brand-800 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600">
+                {{ __('Back to :clinic', ['clinic' => $appointment->team->name]) }}
             </a>
         </div>
     </section>

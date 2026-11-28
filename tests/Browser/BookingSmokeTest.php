@@ -49,8 +49,12 @@ test('a customer can book an appointment through the browser', function () {
         ->click('Any available')
         ->assertSee('Pick a day and time')
         ->assertSee('Europe/Berlin')
-        ->assertNoJavascriptErrors()
-        ->assertNoAccessibilityIssues();
+        ->assertNoJavascriptErrors();
+
+    // Headless Chrome renders no animation frames, so the step's fade-in
+    // would stay mid-way; finish it so axe audits the visible end state.
+    $page->script('document.getAnimations().forEach((animation) => { try { animation.finish() } catch (error) { animation.cancel() } })');
+    $page->assertNoAccessibilityIssues();
 
     $page->click('@booking-slot-button')
         ->assertSee('Your details')

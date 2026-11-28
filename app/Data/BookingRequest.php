@@ -9,7 +9,8 @@ use Carbon\CarbonImmutable;
  * instant is UTC; customer fields are already validated by the caller.
  * Internal bookings may target an existing customer by id, and may omit
  * the email for clients known only by phone; public booking always sends
- * an email.
+ * an email. $whatsappOptIn records the client's consent to WhatsApp
+ * messages (null leaves the stored consent unchanged).
  */
 final readonly class BookingRequest
 {
@@ -22,5 +23,6 @@ final readonly class BookingRequest
         public ?string $customerPhone,
         public ?string $notes,
         public ?int $customerId = null,
+        public ?bool $whatsappOptIn = null,
     ) {}
 }

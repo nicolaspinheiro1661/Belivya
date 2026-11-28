@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\FinanceExportController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\SeoController;
+use App\Http\Controllers\WhatsAppWebhookController;
 use App\Http\Middleware\EnsureTeamMembership;
 use App\Http\Middleware\ResolvePublicTenant;
 use Illuminate\Support\Facades\Route;
@@ -15,6 +17,16 @@ Route::view('privacy', 'marketing.privacy')->name('privacy');
 Route::view('imprint', 'marketing.imprint')->name('imprint');
 
 Route::get('health', HealthController::class)->name('health');
+
+// Search engines (phase 3): robots.txt and the clinic sitemap.
+Route::get('robots.txt', [SeoController::class, 'robots'])->name('robots');
+Route::get('sitemap.xml', [SeoController::class, 'sitemap'])->name('sitemap');
+
+// WhatsApp Cloud API webhook (Meta): subscription check and status updates.
+Route::get('webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])->name('webhooks.whatsapp.verify');
+Route::post('webhooks/whatsapp', [WhatsAppWebhookController::class, 'receive'])
+    ->middleware('throttle:240,1')
+    ->name('webhooks.whatsapp.receive');
 
 // Customer self-service entry point: the token is the credential, no auth
 // and no tenant slug involved (SEC-TOKEN, pages.md §Customer self-service).

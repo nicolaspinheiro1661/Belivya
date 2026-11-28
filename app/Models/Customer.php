@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Database\Factories\CustomerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -22,12 +23,13 @@ use Illuminate\Support\Str;
  * @property string|null $email
  * @property string|null $phone
  * @property string|null $notes
+ * @property CarbonInterface|null $whatsapp_opt_in_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Team $team
  * @property-read Collection<int, Appointment> $appointments
  */
-#[Fillable(['team_id', 'name', 'email', 'phone', 'notes'])]
+#[Fillable(['team_id', 'name', 'email', 'phone', 'notes', 'whatsapp_opt_in_at'])]
 class Customer extends TenantModel
 {
     /** @use HasFactory<CustomerFactory> */
@@ -41,6 +43,16 @@ class Customer extends TenantModel
     public function appointments(): HasMany
     {
         return $this->hasMany(Appointment::class);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'whatsapp_opt_in_at' => 'datetime',
+        ];
     }
 
     /**

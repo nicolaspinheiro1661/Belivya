@@ -6,7 +6,6 @@
 <html lang="pt-BR">
     <head>
         @include('partials.head', ['title' => $title])
-        <meta name="description" content="{{ config('app.description') }}">
     </head>
     <body class="min-h-screen bg-zinc-50 text-zinc-800 antialiased dark:bg-zinc-950 dark:text-zinc-200">
         <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-brand-600 focus:px-4 focus:py-2 focus:text-white">
