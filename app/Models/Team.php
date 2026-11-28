@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\GeneratesUniqueTeamSlugs;
+use App\Enums\BrandColor;
 use App\Enums\TeamRole;
 use Database\Factories\TeamFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * @property int $id
@@ -28,6 +30,14 @@ use Illuminate\Support\Carbon;
  * @property int $cancellation_cutoff_minutes
  * @property int $reminder_lead_time_hours
  * @property bool $requires_approval
+ * @property string|null $phone
+ * @property string|null $address_line
+ * @property string|null $address_city
+ * @property string|null $address_state
+ * @property string|null $address_postal_code
+ * @property string|null $logo_path
+ * @property BrandColor $brand_color
+ * @property array<int, array{open: bool, start: string, end: string}>|null $opening_hours
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
@@ -48,6 +58,14 @@ use Illuminate\Support\Carbon;
     'cancellation_cutoff_minutes',
     'reminder_lead_time_hours',
     'requires_approval',
+    'phone',
+    'address_line',
+    'address_city',
+    'address_state',
+    'address_postal_code',
+    'logo_path',
+    'brand_color',
+    'opening_hours',
 ])]
 class Team extends Model
 {
@@ -61,14 +79,15 @@ class Team extends Model
      * @var array<string, mixed>
      */
     protected $attributes = [
-        'timezone' => 'UTC',
-        'locale' => 'en',
-        'currency' => 'EUR',
+        'timezone' => 'America/Sao_Paulo',
+        'locale' => 'pt_BR',
+        'currency' => 'BRL',
         'minimum_lead_time_minutes' => 120,
         'booking_horizon_days' => 60,
         'cancellation_cutoff_minutes' => 120,
         'reminder_lead_time_hours' => 24,
         'requires_approval' => false,
+        'brand_color' => 'gold',
     ];
 
     /**
@@ -146,6 +165,56 @@ class Team extends Model
     }
 
     /**
+     * Public URL of the clinic logo, or null when none was uploaded.
+     */
+    public function logoUrl(): ?string
+    {
+        return $this->logo_path === null ? null : Storage::disk('public')->url($this->logo_path);
+    }
+
+    /**
+     * One-line postal address for display, or null when nothing is filled.
+     */
+    public function formattedAddress(): ?string
+    {
+        $cityState = collect([$this->address_city, $this->address_state])->filter()->implode(' - ');
+
+        $parts = collect([$this->address_line, $cityState, $this->address_postal_code])->filter();
+
+        return $parts->isEmpty() ? null : $parts->implode(', ');
+    }
+
+    /**
+     * Opening hours normalised to all seven ISO weekdays (1 = Monday).
+     *
+     * @return array<int, array{open: bool, start: string, end: string}>
+     */
+    public function weeklyOpeningHours(): array
+    {
+        $stored = $this->opening_hours ?? [];
+
+        $hours = [];
+
+        foreach (range(1, 7) as $weekday) {
+            $day = $stored[$weekday] ?? $stored[(string) $weekday] ?? null;
+
+            $hours[$weekday] = [
+                'open' => (bool) ($day['open'] ?? false),
+                'start' => (string) ($day['start'] ?? '09:00'),
+                'end' => (string) ($day['end'] ?? '18:00'),
+            ];
+        }
+
+        return $hours;
+    }
+
+    public function hasOpeningHours(): bool
+    {
+        return $this->opening_hours !== null
+            && collect($this->weeklyOpeningHours())->contains(fn (array $day): bool => $day['open']);
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -159,6 +228,8 @@ class Team extends Model
             'cancellation_cutoff_minutes' => 'integer',
             'reminder_lead_time_hours' => 'integer',
             'requires_approval' => 'boolean',
+            'brand_color' => BrandColor::class,
+            'opening_hours' => 'array',
         ];
     }
 

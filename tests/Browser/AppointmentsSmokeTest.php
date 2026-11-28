@@ -59,7 +59,7 @@ test('the appointments list is accessible and error free', function () {
 test('the new appointment modal is accessible and error free', function () {
     $page = visit(route('appointments.index', ['current_team' => $this->team->slug], absolute: false))
         ->click('New appointment')
-        ->assertSee('Book a slot for a customer');
+        ->assertSee('Book a slot for a client');
 
     // Headless rendering produces no animation frames, so the dialog's
     // open transition stays pending at opacity 0 and axe would treat the

@@ -28,7 +28,8 @@ class TransitionAppointmentStatus
 
         $appointment->update(['status' => $next]);
 
-        if ($next === AppointmentStatus::Cancelled) {
+        // Clients registered without email (phone only) get no mail.
+        if ($next === AppointmentStatus::Cancelled && $appointment->customer->email !== null) {
             Mail::to($appointment->customer->email)
                 ->queue(new AppointmentCancellationMail($appointment));
         }

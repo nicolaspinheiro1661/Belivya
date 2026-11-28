@@ -109,14 +109,23 @@ class BookAppointment
     }
 
     /**
-     * Create or reuse the tenant's customer record by case-insensitive
-     * email, updating name and phone to the latest values (FR-CUST-2).
+     * Resolve the tenant's customer record (FR-CUST-2): an explicit
+     * existing customer (internal bookings) is used as is; otherwise the
+     * record is reused by case-insensitive email, updating name and phone
+     * to the latest values. Without an email (phone-only clients) a new
+     * record is created.
      */
     private function upsertCustomer(BookingRequest $request): Customer
     {
-        $customer = Customer::query()->firstOrNew([
-            'email' => Str::lower(trim($request->customerEmail)),
-        ]);
+        if ($request->customerId !== null) {
+            return Customer::query()->findOrFail($request->customerId);
+        }
+
+        $customer = blank($request->customerEmail)
+            ? new Customer
+            : Customer::query()->firstOrNew([
+                'email' => Str::lower(trim($request->customerEmail)),
+            ]);
 
         $customer->name = $request->customerName;
         $customer->phone = $request->customerPhone ?? $customer->phone;

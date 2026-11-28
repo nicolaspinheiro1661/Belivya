@@ -41,7 +41,7 @@ test('an owner can create a service', function () {
         ->set('durationMinutes', 45)
         ->set('bufferBeforeMinutes', 5)
         ->set('bufferAfterMinutes', 10)
-        ->set('priceMinor', 2500)
+        ->set('price', '25,00')
         ->set('color', CalendarColor::Teal->value)
         ->call('saveService')
         ->assertHasNoErrors();
@@ -119,27 +119,30 @@ test('buffer bounds are enforced (FR-SERVICE-3)', function (int $buffer, bool $a
     'buffer 121 rejected' => [121, false],
 ]);
 
-test('price bounds are enforced and a missing price is accepted (FR-SERVICE-3)', function (?int $price, bool $accepted) {
+test('price bounds are enforced and a missing price is accepted (FR-SERVICE-3)', function (string $price, bool $accepted, ?int $expectedMinor) {
     $this->actingAs($this->owner);
 
     $component = Livewire::test('pages::services.index', ['current_team' => $this->team])
         ->set('name', 'Priced')
         ->set('durationMinutes', 30)
-        ->set('priceMinor', $price)
+        ->set('price', $price)
         ->call('saveService');
 
     if ($accepted) {
         $component->assertHasNoErrors();
-        expect(Service::query()->firstOrFail()->price_minor)->toBe($price);
+        expect(Service::query()->firstOrFail()->price_minor)->toBe($expectedMinor);
     } else {
-        $component->assertHasErrors('priceMinor');
+        $component->assertHasErrors('price');
         expect(Service::query()->count())->toBe(0);
     }
 })->with([
-    'price -1 rejected' => [-1, false],
-    'price null accepted' => [null, true],
-    'price 0 accepted' => [0, true],
-    'price above cap rejected' => [10000001, false],
+    'price -1 rejected' => ['-1', false, null],
+    'price empty accepted' => ['', true, null],
+    'price 0 accepted' => ['0', true, 0],
+    'price in Brazilian format accepted' => ['1.234,56', true, 123456],
+    'price with dot decimals accepted' => ['99.90', true, 9990],
+    'price text rejected' => ['abc', false, null],
+    'price above cap rejected' => ['100000,01', false, null],
 ]);
 
 test('archiving keeps the record but removes it from bookable services', function () {

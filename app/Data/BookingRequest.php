@@ -7,6 +7,9 @@ use Carbon\CarbonImmutable;
 /**
  * Validated input for booking an appointment (FR-BOOK-2/5). The start
  * instant is UTC; customer fields are already validated by the caller.
+ * Internal bookings may target an existing customer by id, and may omit
+ * the email for clients known only by phone; public booking always sends
+ * an email.
  */
 final readonly class BookingRequest
 {
@@ -15,8 +18,9 @@ final readonly class BookingRequest
         public ?int $staffId,
         public CarbonImmutable $startsAt,
         public string $customerName,
-        public string $customerEmail,
+        public ?string $customerEmail,
         public ?string $customerPhone,
         public ?string $notes,
+        public ?int $customerId = null,
     ) {}
 }

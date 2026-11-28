@@ -36,6 +36,12 @@ class SendAppointmentReminders extends Command
                 continue;
             }
 
+            // Clients registered without email (phone only) get no mail;
+            // the claim still marks the reminder as handled.
+            if ($appointment->customer->email === null) {
+                continue;
+            }
+
             Mail::to($appointment->customer->email)
                 ->queue(new AppointmentReminderMail($appointment));
 

@@ -27,9 +27,9 @@ new class extends Component
 
     public string $teamContactEmail = '';
 
-    public string $teamLocale = 'en';
+    public string $teamLocale = 'pt_BR';
 
-    public string $teamCurrency = 'EUR';
+    public string $teamCurrency = 'BRL';
 
     public int $minimumLeadTimeMinutes = 120;
 
@@ -67,8 +67,8 @@ new class extends Component
             'teamSlug' => ['required', 'string', new TeamSlug, Rule::unique('teams', 'slug')->ignore($this->teamModel->id)],
             'teamTimezone' => ['required', 'string', 'timezone:all'],
             'teamContactEmail' => ['nullable', 'string', 'email', 'max:255'],
-            'teamLocale' => ['required', 'string', Rule::in(['en'])],
-            'teamCurrency' => ['required', 'string', Rule::in(['EUR', 'USD', 'GBP', 'CHF'])],
+            'teamLocale' => ['required', 'string', Rule::in(['pt_BR', 'en'])],
+            'teamCurrency' => ['required', 'string', Rule::in(['BRL', 'EUR', 'USD', 'GBP', 'CHF'])],
         ]);
 
         $team = DB::transaction(function () use ($validated) {
@@ -254,10 +254,12 @@ new class extends Component
 
                         <div class="grid gap-6 sm:grid-cols-2">
                             <flux:select wire:model="teamLocale" :label="__('Locale')" data-test="team-locale-select">
+                                <flux:select.option value="pt_BR">{{ __('Portuguese (Brazil)') }}</flux:select.option>
                                 <flux:select.option value="en">{{ __('English') }}</flux:select.option>
                             </flux:select>
 
                             <flux:select wire:model="teamCurrency" :label="__('Currency')" data-test="team-currency-select">
+                                <flux:select.option value="BRL">BRL (R$)</flux:select.option>
                                 <flux:select.option value="EUR">EUR</flux:select.option>
                                 <flux:select.option value="USD">USD</flux:select.option>
                                 <flux:select.option value="GBP">GBP</flux:select.option>

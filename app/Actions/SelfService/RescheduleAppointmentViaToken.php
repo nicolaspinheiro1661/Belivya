@@ -36,8 +36,10 @@ class RescheduleAppointmentViaToken
 
         $rescheduled = $this->rescheduleAppointment->handle($appointment, $newStartsAt);
 
-        Mail::to($rescheduled->customer->email)
-            ->queue(new AppointmentRescheduledMail($rescheduled, $rawManageToken));
+        if ($rescheduled->customer->email !== null) {
+            Mail::to($rescheduled->customer->email)
+                ->queue(new AppointmentRescheduledMail($rescheduled, $rawManageToken));
+        }
 
         return $rescheduled;
     }

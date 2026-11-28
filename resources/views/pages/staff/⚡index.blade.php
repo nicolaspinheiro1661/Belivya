@@ -5,6 +5,7 @@ use App\Models\Membership;
 use App\Models\Service;
 use App\Models\Staff;
 use App\Models\Team;
+use App\Support\PublicImage;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -15,9 +16,13 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 new #[Title('Staff')] class extends Component
 {
+    use WithFileUploads;
+
     #[Locked]
     public Team $team;
 
@@ -36,6 +41,16 @@ new #[Title('Staff')] class extends Component
     public array $serviceIds = [];
 
     public ?int $membershipId = null;
+
+    public string $specialties = '';
+
+    /** @var TemporaryUploadedFile|null */
+    public $photo = null;
+
+    public bool $removePhoto = false;
+
+    #[Locked]
+    public ?string $currentPhotoUrl = null;
 
     public function mount(Team $current_team): void
     {
@@ -66,6 +81,10 @@ new #[Title('Staff')] class extends Component
         $this->isActive = $staffMember->is_active;
         $this->serviceIds = $staffMember->services()->pluck('services.id')->all();
         $this->membershipId = $staffMember->membership_id;
+        $this->specialties = $staffMember->specialties ?? '';
+        $this->currentPhotoUrl = $staffMember->photoUrl();
+        $this->photo = null;
+        $this->removePhoto = false;
         $this->resetErrorBag();
 
         Flux::modal('staff-form')->show();
@@ -84,6 +103,9 @@ new #[Title('Staff')] class extends Component
             'email' => ['nullable', 'string', 'email', 'max:255'],
             'color' => ['required', Rule::enum(CalendarColor::class)],
             'isActive' => ['boolean'],
+            'specialties' => ['nullable', 'string', 'max:255'],
+            'photo' => PublicImage::rules(),
+            'removePhoto' => ['boolean'],
             'serviceIds' => ['array'],
             'serviceIds.*' => ['integer', Rule::exists('services', 'id')->where('team_id', $this->team->id)],
             'membershipId' => [
@@ -102,6 +124,7 @@ new #[Title('Staff')] class extends Component
             'color' => CalendarColor::from($validated['color']),
             'is_active' => $validated['isActive'],
             'membership_id' => $validated['membershipId'],
+            'specialties' => filled($validated['specialties']) ? trim($validated['specialties']) : null,
         ];
 
         if ($staffMember === null) {
@@ -111,6 +134,8 @@ new #[Title('Staff')] class extends Component
         }
 
         $staffMember->services()->sync($validated['serviceIds']);
+
+        $this->syncPhoto($staffMember);
 
         $this->resetForm();
         unset($this->staffMembers, $this->linkableMemberships);
@@ -165,9 +190,26 @@ new #[Title('Staff')] class extends Component
         }
     }
 
+    /**
+     * Store a newly uploaded photo or drop the current one, then remove the
+     * replaced file from the public disk.
+     */
+    private function syncPhoto(Staff $staffMember): void
+    {
+        $previous = $staffMember->photo_path;
+
+        if ($this->photo !== null) {
+            $staffMember->update(['photo_path' => PublicImage::store($this->photo, $this->team->id, 'staff')]);
+            PublicImage::delete($previous);
+        } elseif ($this->removePhoto && $previous !== null) {
+            $staffMember->update(['photo_path' => null]);
+            PublicImage::delete($previous);
+        }
+    }
+
     private function resetForm(): void
     {
-        $this->reset('staffId', 'name', 'email', 'color', 'isActive', 'serviceIds', 'membershipId');
+        $this->reset('staffId', 'name', 'email', 'color', 'isActive', 'serviceIds', 'membershipId', 'specialties', 'photo', 'removePhoto', 'currentPhotoUrl');
         $this->resetErrorBag();
     }
 
@@ -287,7 +329,21 @@ new #[Title('Staff')] class extends Component
                 <flux:table.rows>
                     @foreach ($this->staffMembers as $staffMember)
                         <flux:table.row :key="$staffMember->id" data-test="staff-row">
-                            <flux:table.cell variant="strong">{{ $staffMember->name }}</flux:table.cell>
+                            <flux:table.cell variant="strong">
+                                <span class="flex items-center gap-3">
+                                    @if ($staffMember->photoUrl())
+                                        <img src="{{ $staffMember->photoUrl() }}" alt="" class="size-9 shrink-0 rounded-full object-cover" data-test="staff-photo">
+                                    @else
+                                        <flux:avatar size="sm" :initials="mb_strtoupper(mb_substr($staffMember->name, 0, 1))" aria-hidden="true" />
+                                    @endif
+                                    <span>
+                                        {{ $staffMember->name }}
+                                        @if ($staffMember->specialties)
+                                            <span class="block text-xs font-normal text-zinc-500 dark:text-zinc-400" data-test="staff-specialties">{{ $staffMember->specialties }}</span>
+                                        @endif
+                                    </span>
+                                </span>
+                            </flux:table.cell>
                             <flux:table.cell>{{ $staffMember->email }}</flux:table.cell>
                             <flux:table.cell>
                                 <span class="inline-flex items-center gap-2">
@@ -368,6 +424,27 @@ new #[Title('Staff')] class extends Component
                     <flux:input wire:model="name" :label="__('Name')" required data-test="staff-name-input" />
 
                     <flux:input wire:model="email" type="email" :label="__('Email')" :description="__('Optional. Used for notifications later on.')" data-test="staff-email-input" />
+
+                    <flux:input wire:model="specialties" :label="__('Specialties')" :placeholder="__('e.g. Facial aesthetics, laser, micropigmentation')" data-test="staff-specialties-input" />
+
+                    <div class="flex items-center gap-4">
+                        <div class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800">
+                            @if ($photo && method_exists($photo, 'isPreviewable') && $photo->isPreviewable())
+                                <img src="{{ $photo->temporaryUrl() }}" alt="{{ __('New photo preview') }}" class="size-full object-cover">
+                            @elseif ($currentPhotoUrl && ! $removePhoto)
+                                <img src="{{ $currentPhotoUrl }}" alt="{{ __('Current photo') }}" class="size-full object-cover">
+                            @else
+                                <flux:icon.user class="size-7 text-zinc-400" />
+                            @endif
+                        </div>
+                        <div class="min-w-0 flex-1 space-y-2">
+                            <flux:input type="file" wire:model="photo" accept="image/png,image/jpeg,image/webp" :label="__('Photo')" data-test="staff-photo-input" />
+                            <div wire:loading wire:target="photo" class="text-xs text-zinc-500">{{ __('Uploading image...') }}</div>
+                            @if ($currentPhotoUrl)
+                                <flux:checkbox wire:model.live="removePhoto" :label="__('Remove current photo')" />
+                            @endif
+                        </div>
+                    </div>
 
                     <flux:select wire:model="color" :label="__('Calendar color')" data-test="staff-color-select">
                         @foreach (\App\Enums\CalendarColor::cases() as $calendarColor)

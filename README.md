@@ -8,6 +8,36 @@ confirmações automáticas, com várias clínicas isoladas na mesma instalaçã
 
 Identidade visual e regras de marca: [`docs/brand.md`](docs/brand.md).
 
+## Módulos
+
+- **Painel**: agendamentos do dia, clientes cadastradas, faturamento, despesas
+  e saldo do mês, valores a receber, gráficos (faturamento em 6 meses e
+  agendamentos dos próximos 7 dias) e próximos atendimentos. Os números
+  financeiros aparecem só para proprietária e administradoras.
+- **Agendamentos**: lista com filtros e calendário diário, semanal e mensal;
+  criar (para cliente cadastrada ou nova, com telefone ou e-mail), editar
+  observações, confirmar, concluir, marcar falta, cancelar, remarcar e
+  registrar pagamento. Horários ocupados nunca são oferecidos e o PostgreSQL
+  impede reservas simultâneas.
+- **Clientes**: cadastro com telefone, e-mail e observações administrativas,
+  busca por nome, telefone ou e-mail, histórico de agendamentos e de
+  pagamentos.
+- **Profissionais**: cadastro, foto, especialidades, procedimentos
+  realizados, horário semanal e ausências.
+- **Procedimentos**: nome, descrição, preço em reais, duração, intervalos,
+  imagem e profissionais responsáveis.
+- **Financeiro**: receitas e despesas (pagas ou pendentes), formas de
+  pagamento brasileiras (Pix, cartão, boleto...), indicadores do mês, gráfico
+  de 6 meses, receitas por forma de pagamento, despesas por categoria e
+  exportação CSV.
+- **Configurações da clínica**: nome, logotipo, telefone, endereço, horário
+  de funcionamento e cor de destaque, aplicados ao sistema e à página
+  pública de agendamento.
+
+A interface está em português (`lang/pt_BR.json`, `APP_LOCALE=pt_BR`); os
+testes rodam em inglês (`phpunit.xml`). Imagens enviadas ficam no disco
+`public`: rode `php artisan storage:link` uma vez em cada instalação.
+
 ## Base do projeto
 
 O Belivya é construído sobre o [LibreNexus](https://github.com/FabianWesner/librenexus)

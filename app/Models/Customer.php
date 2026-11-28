@@ -19,14 +19,15 @@ use Illuminate\Support\Str;
  * @property int $id
  * @property int $team_id
  * @property string $name
- * @property string $email
+ * @property string|null $email
  * @property string|null $phone
+ * @property string|null $notes
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Team $team
  * @property-read Collection<int, Appointment> $appointments
  */
-#[Fillable(['team_id', 'name', 'email', 'phone'])]
+#[Fillable(['team_id', 'name', 'email', 'phone', 'notes'])]
 class Customer extends TenantModel
 {
     /** @use HasFactory<CustomerFactory> */
@@ -43,14 +44,25 @@ class Customer extends TenantModel
     }
 
     /**
-     * Email is always stored lowercased (FR-CUST-2).
+     * Get the payments and other transactions linked to this customer.
      *
-     * @return Attribute<string, string>
+     * @return HasMany<FinancialTransaction, $this>
+     */
+    public function transactions(): HasMany
+    {
+        return $this->hasMany(FinancialTransaction::class);
+    }
+
+    /**
+     * Email is always stored lowercased (FR-CUST-2); an empty value is
+     * stored as null, since clients may be known only by phone.
+     *
+     * @return Attribute<string|null, string|null>
      */
     protected function email(): Attribute
     {
         return Attribute::make(
-            set: fn (string $value): string => Str::lower(trim($value)),
+            set: fn (?string $value): ?string => blank($value) ? null : Str::lower(trim($value)),
         );
     }
 }

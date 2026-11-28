@@ -1,9 +1,15 @@
+@php
+    // The clinic whose identity the shell shows: the active tenant on
+    // tenant routes, otherwise the user's current team (settings pages).
+    $shellTeam = app(\App\Data\CurrentTenant::class)->get() ?? auth()->user()->currentTeam;
+    $canManageClinic = $shellTeam !== null && (auth()->user()->teamRole($shellTeam)?->isAtLeast(\App\Enums\TeamRole::Admin) ?? false);
+@endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark">
     <head>
         @include('partials.head')
     </head>
-    <body class="min-h-screen bg-white dark:bg-zinc-800">
+    <body class="min-h-screen bg-white dark:bg-zinc-800" @if ($shellTeam) style="{{ $shellTeam->brand_color->cssVariables() }}" @endif>
         <flux:sidebar sticky collapsible="mobile" class="border-e border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
             <flux:sidebar.header>
                 <x-app-logo :sidebar="true" href="{{ route('dashboard') }}" wire:navigate />
@@ -13,7 +19,7 @@
             <livewire:team-switcher />
 
             <flux:sidebar.nav>
-                <flux:sidebar.group :heading="__('Platform')" class="grid">
+                <flux:sidebar.group :heading="__('Clinic')" class="grid">
                     <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
                         {{ __('Dashboard') }}
                     </flux:sidebar.item>
@@ -33,18 +39,30 @@
                     <flux:sidebar.item icon="calendar" :href="route('calendar.index')" :current="request()->routeIs('calendar.index')" wire:navigate>
                         {{ __('Calendar') }}
                     </flux:sidebar.item>
+
+                    <flux:sidebar.item icon="user-group" :href="route('customers.index')" :current="request()->routeIs('customers.*')" wire:navigate>
+                        {{ __('Clients') }}
+                    </flux:sidebar.item>
                 </flux:sidebar.group>
+
+                @if ($canManageClinic)
+                    <flux:sidebar.group :heading="__('Management')" class="grid">
+                        <flux:sidebar.item icon="banknotes" :href="route('finance.index')" :current="request()->routeIs('finance.*')" wire:navigate>
+                            {{ __('Finance') }}
+                        </flux:sidebar.item>
+
+                        <flux:sidebar.item icon="building-storefront" :href="route('clinic.settings')" :current="request()->routeIs('clinic.settings')" wire:navigate>
+                            {{ __('Clinic settings') }}
+                        </flux:sidebar.item>
+                    </flux:sidebar.group>
+                @endif
             </flux:sidebar.nav>
 
             <flux:spacer />
 
             <flux:sidebar.nav>
-                <flux:sidebar.item icon="folder-git-2" :href="config('app.repository_url')" target="_blank">
-                    {{ __('Repository') }}
-                </flux:sidebar.item>
-
                 <flux:sidebar.item icon="book-open-text" :href="route('docs')" wire:navigate>
-                    {{ __('Documentation') }}
+                    {{ __('Help') }}
                 </flux:sidebar.item>
             </flux:sidebar.nav>
 

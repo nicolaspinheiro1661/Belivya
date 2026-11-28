@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\FinanceExportController;
 use App\Http\Controllers\HealthController;
 use App\Http\Middleware\EnsureTeamMembership;
 use App\Http\Middleware\ResolvePublicTenant;
@@ -35,6 +36,11 @@ Route::prefix('{current_team}')
         Route::livewire('services', 'pages::services.index')->name('services.index');
         Route::livewire('appointments', 'pages::appointments.index')->name('appointments.index');
         Route::livewire('calendar', 'pages::appointments.calendar')->name('calendar.index');
+        Route::livewire('customers', 'pages::customers.index')->name('customers.index');
+        Route::livewire('customers/{customer}', 'pages::customers.show')->whereNumber('customer')->name('customers.show');
+        Route::livewire('finance', 'pages::finance.index')->name('finance.index');
+        Route::get('finance/export', FinanceExportController::class)->name('finance.export');
+        Route::livewire('clinic', 'pages::clinic.settings')->name('clinic.settings');
     });
 
 Route::middleware(['auth', 'verified'])->group(function () {

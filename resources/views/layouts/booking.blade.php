@@ -5,12 +5,13 @@
 {{-- Minimal public layout for the booking flow and the tokened manage page:
      no marketing nav and no app chrome, just a calm centered column with a
      "powered by" footer (specs/pages.md §Public booking). --}}
+@php($bookingTeam = app(\App\Data\CurrentTenant::class)->get())
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         @include('partials.head', ['title' => $title])
     </head>
-    <body class="min-h-screen bg-gradient-to-b from-zinc-50 to-champagne/40 text-zinc-800 antialiased dark:bg-zinc-950 dark:text-zinc-200">
+    <body class="min-h-screen bg-gradient-to-b from-zinc-50 to-champagne/40 text-zinc-800 antialiased dark:bg-zinc-950 dark:text-zinc-200" @if ($bookingTeam?->brand_color) style="{{ $bookingTeam->brand_color->cssVariables() }}" @endif>
         <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-brand-600 focus:px-4 focus:py-2 focus:text-white">
             {{ __('Skip to content') }}
         </a>

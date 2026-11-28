@@ -26,9 +26,9 @@ test('booking policy defaults are present after team creation', function () {
 
     $team->refresh();
 
-    expect($team->timezone)->toBe('UTC')
-        ->and($team->locale)->toBe('en')
-        ->and($team->currency)->toBe('EUR')
+    expect($team->timezone)->toBe('America/Sao_Paulo')
+        ->and($team->locale)->toBe('pt_BR')
+        ->and($team->currency)->toBe('BRL')
         ->and($team->contact_email)->toBeNull()
         ->and($team->minimum_lead_time_minutes)->toBe(120)
         ->and($team->booking_horizon_days)->toBe(60)

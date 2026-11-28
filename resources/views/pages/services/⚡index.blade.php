@@ -2,18 +2,26 @@
 
 use App\Enums\CalendarColor;
 use App\Models\Service;
+use App\Models\Staff;
 use App\Models\Team;
+use App\Support\Money;
+use App\Support\PublicImage;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 new #[Title('Services')] class extends Component
 {
+    use WithFileUploads;
+
     #[Locked]
     public Team $team;
 
@@ -32,7 +40,19 @@ new #[Title('Services')] class extends Component
 
     public int $bufferAfterMinutes = 0;
 
-    public ?int $priceMinor = null;
+    /** Price as typed, e.g. "150,00"; converted to minor units on save. */
+    public string $price = '';
+
+    /** @var array<int, int|string> */
+    public array $staffIds = [];
+
+    /** @var TemporaryUploadedFile|null */
+    public $image = null;
+
+    public bool $removeImage = false;
+
+    #[Locked]
+    public ?string $currentImageUrl = null;
 
     public string $color = 'indigo';
 
@@ -66,7 +86,11 @@ new #[Title('Services')] class extends Component
         $this->durationMinutes = $service->duration_minutes;
         $this->bufferBeforeMinutes = $service->buffer_before_minutes;
         $this->bufferAfterMinutes = $service->buffer_after_minutes;
-        $this->priceMinor = $service->price_minor;
+        $this->price = Money::toInput($service->price_minor);
+        $this->staffIds = $service->staff()->pluck('staff.id')->all();
+        $this->currentImageUrl = $service->imageUrl();
+        $this->image = null;
+        $this->removeImage = false;
         $this->color = $service->color->value;
         $this->isActive = $service->is_active;
         $this->resetErrorBag();
@@ -90,10 +114,26 @@ new #[Title('Services')] class extends Component
             'durationMinutes' => ['required', 'integer', 'between:5,480'],
             'bufferBeforeMinutes' => ['required', 'integer', 'between:0,120'],
             'bufferAfterMinutes' => ['required', 'integer', 'between:0,120'],
-            'priceMinor' => ['nullable', 'integer', 'between:0,10000000'],
+            'price' => ['nullable', 'string', 'max:20'],
+            'staffIds' => ['array'],
+            'staffIds.*' => ['integer', Rule::exists('staff', 'id')->where('team_id', $this->team->id)],
+            'image' => PublicImage::rules(),
+            'removeImage' => ['boolean'],
             'color' => ['required', Rule::enum(CalendarColor::class)],
             'isActive' => ['boolean'],
         ]);
+
+        $priceMinor = null;
+
+        if (filled($validated['price'])) {
+            $priceMinor = Money::parseToMinor($validated['price']);
+
+            if ($priceMinor === null || $priceMinor > 10_000_000) {
+                throw ValidationException::withMessages([
+                    'price' => __('Enter a valid price, for example 150,00. Leave empty for no price.'),
+                ]);
+            }
+        }
 
         $attributes = [
             'name' => $validated['name'],
@@ -101,16 +141,20 @@ new #[Title('Services')] class extends Component
             'duration_minutes' => $validated['durationMinutes'],
             'buffer_before_minutes' => $validated['bufferBeforeMinutes'],
             'buffer_after_minutes' => $validated['bufferAfterMinutes'],
-            'price_minor' => $validated['priceMinor'],
+            'price_minor' => $priceMinor,
             'color' => CalendarColor::from($validated['color']),
             'is_active' => $validated['isActive'],
         ];
 
         if ($service === null) {
-            Service::create($attributes);
+            $service = Service::create($attributes);
         } else {
             $service->update($attributes);
         }
+
+        $service->staff()->sync($validated['staffIds']);
+
+        $this->syncImage($service);
 
         $this->resetForm();
         unset($this->services);
@@ -146,9 +190,35 @@ new #[Title('Services')] class extends Component
         Flux::toast(variant: 'success', text: __('Service restored.'));
     }
 
+    /**
+     * Store a newly uploaded image or drop the current one, then remove the
+     * replaced file from the public disk.
+     */
+    private function syncImage(Service $service): void
+    {
+        $previous = $service->image_path;
+
+        if ($this->image !== null) {
+            $service->update(['image_path' => PublicImage::store($this->image, $this->team->id, 'services')]);
+            PublicImage::delete($previous);
+        } elseif ($this->removeImage && $previous !== null) {
+            $service->update(['image_path' => null]);
+            PublicImage::delete($previous);
+        }
+    }
+
+    /**
+     * @return Collection<int, Staff>
+     */
+    #[Computed]
+    public function staffOptions(): Collection
+    {
+        return Staff::query()->orderBy('name')->get(['id', 'name', 'is_active']);
+    }
+
     private function resetForm(): void
     {
-        $this->reset('serviceId', 'name', 'description', 'durationMinutes', 'bufferBeforeMinutes', 'bufferAfterMinutes', 'priceMinor', 'color', 'isActive');
+        $this->reset('serviceId', 'name', 'description', 'durationMinutes', 'bufferBeforeMinutes', 'bufferAfterMinutes', 'price', 'color', 'isActive', 'staffIds', 'image', 'removeImage', 'currentImageUrl');
         $this->resetErrorBag();
     }
 
@@ -159,6 +229,7 @@ new #[Title('Services')] class extends Component
     public function services(): Collection
     {
         return Service::query()
+            ->with('staff:id,name')
             ->when(! $this->showArchived, fn ($query) => $query->bookable())
             ->orderBy('name')
             ->get();
@@ -208,7 +279,7 @@ new #[Title('Services')] class extends Component
                 <flux:table.columns>
                     <flux:table.column>{{ __('Name') }}</flux:table.column>
                     <flux:table.column>{{ __('Duration') }}</flux:table.column>
-                    <flux:table.column>{{ __('Buffers') }}</flux:table.column>
+                    <flux:table.column>{{ __('Professionals') }}</flux:table.column>
                     <flux:table.column>{{ __('Price') }}</flux:table.column>
                     <flux:table.column>{{ __('Color') }}</flux:table.column>
                     <flux:table.column>{{ __('Status') }}</flux:table.column>
@@ -222,10 +293,17 @@ new #[Title('Services')] class extends Component
                 <flux:table.rows>
                     @foreach ($this->services as $service)
                         <flux:table.row :key="$service->id" data-test="service-row">
-                            <flux:table.cell variant="strong">{{ $service->name }}</flux:table.cell>
+                            <flux:table.cell variant="strong">
+                                <span class="flex items-center gap-3">
+                                    @if ($service->imageUrl())
+                                        <img src="{{ $service->imageUrl() }}" alt="" class="size-10 shrink-0 rounded-lg object-cover" data-test="service-image">
+                                    @endif
+                                    <span>{{ $service->name }}</span>
+                                </span>
+                            </flux:table.cell>
                             <flux:table.cell>{{ __(':minutes min', ['minutes' => $service->duration_minutes]) }}</flux:table.cell>
-                            <flux:table.cell>
-                                {{ __(':before min before, :after min after', ['before' => $service->buffer_before_minutes, 'after' => $service->buffer_after_minutes]) }}
+                            <flux:table.cell class="max-w-56 truncate" data-test="service-staff">
+                                {{ $service->staff->pluck('name')->implode(', ') ?: __('Nobody assigned') }}
                             </flux:table.cell>
                             <flux:table.cell>{{ $service->formattedPrice($team->currency) ?? __('Free') }}</flux:table.cell>
                             <flux:table.cell>
@@ -308,13 +386,41 @@ new #[Title('Services')] class extends Component
                     </div>
 
                     <flux:input
-                        wire:model="priceMinor"
-                        type="number"
-                        min="0"
-                        :label="__('Price (minor units)')"
-                        :description="__('In the smallest unit of :currency, e.g. 2500 = 25.00 :currency. Leave empty for no price.', ['currency' => $team->currency])"
+                        wire:model="price"
+                        inputmode="decimal"
+                        :label="__('Price (:currency)', ['currency' => $team->currency])"
+                        placeholder="150,00"
+                        :description="__('Leave empty for no price.')"
                         data-test="service-price-input"
                     />
+
+                    @if ($this->staffOptions->isNotEmpty())
+                        <flux:checkbox.group wire:model="staffIds" :label="__('Responsible professionals')" :description="__('Who performs this procedure.')">
+                            @foreach ($this->staffOptions as $staffOption)
+                                <flux:checkbox value="{{ $staffOption->id }}" :label="$staffOption->is_active ? $staffOption->name : $staffOption->name.' ('.__('Inactive').')'" data-test="service-staff-checkbox" />
+                            @endforeach
+                        </flux:checkbox.group>
+                        <flux:error name="staffIds" />
+                    @endif
+
+                    <div class="flex items-center gap-4">
+                        <div class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800">
+                            @if ($image && method_exists($image, 'isPreviewable') && $image->isPreviewable())
+                                <img src="{{ $image->temporaryUrl() }}" alt="{{ __('New image preview') }}" class="size-full object-cover">
+                            @elseif ($currentImageUrl && ! $removeImage)
+                                <img src="{{ $currentImageUrl }}" alt="{{ __('Current image') }}" class="size-full object-cover">
+                            @else
+                                <flux:icon.photo class="size-7 text-zinc-400" />
+                            @endif
+                        </div>
+                        <div class="min-w-0 flex-1 space-y-2">
+                            <flux:input type="file" wire:model="image" accept="image/png,image/jpeg,image/webp" :label="__('Image')" data-test="service-image-input" />
+                            <div wire:loading wire:target="image" class="text-xs text-zinc-500">{{ __('Uploading image...') }}</div>
+                            @if ($currentImageUrl)
+                                <flux:checkbox wire:model.live="removeImage" :label="__('Remove current image')" />
+                            @endif
+                        </div>
+                    </div>
 
                     <flux:select wire:model="color" :label="__('Calendar color')" data-test="service-color-select">
                         @foreach (\App\Enums\CalendarColor::cases() as $calendarColor)

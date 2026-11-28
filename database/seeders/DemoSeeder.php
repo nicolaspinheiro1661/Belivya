@@ -47,7 +47,7 @@ class DemoSeeder extends Seeder
         $team = Team::query()->firstOrCreate(['slug' => 'demo-clinic'], [
             'name' => 'Demo Clinic',
             'is_personal' => false,
-            'timezone' => 'Europe/Berlin',
+            'timezone' => 'America/Sao_Paulo',
             'contact_email' => 'demo@belivya.test',
         ]);
 

@@ -7,14 +7,20 @@ use App\Actions\Booking\BookAppointment;
 use App\Data\BookingRequest;
 use App\Data\Slot;
 use App\Enums\AppointmentStatus;
+use App\Enums\PaymentMethod;
+use App\Enums\TransactionStatus;
+use App\Enums\TransactionType;
 use App\Enums\TeamRole;
 use App\Exceptions\SlotNoLongerAvailableException;
 use App\Mail\AppointmentConfirmationMail;
 use App\Mail\AppointmentRescheduledMail;
 use App\Models\Appointment;
+use App\Models\Customer;
+use App\Models\FinancialTransaction;
 use App\Models\Service;
 use App\Models\Staff;
 use App\Models\Team;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -93,6 +99,28 @@ new #[Title('Appointments')] class extends Component
     public string $customerPhone = '';
 
     public string $newNotes = '';
+
+    /** An already registered client picked in the new-appointment form. */
+    #[Locked]
+    public ?int $existingCustomerId = null;
+
+    public string $customerLookup = '';
+
+    #[Locked]
+    public ?int $notesAppointmentId = null;
+
+    public string $editNotes = '';
+
+    #[Locked]
+    public ?int $paymentAppointmentId = null;
+
+    public string $paymentAmount = '';
+
+    public string $paymentMethod = 'pix';
+
+    public string $paymentStatus = 'paid';
+
+    public string $paymentDate = '';
 
     public function mount(Team $current_team): void
     {
@@ -213,7 +241,9 @@ new #[Title('Appointments')] class extends Component
         // manage token is never stored, so the admin path sends the notice
         // without a manage link; the customer keeps the link from their
         // confirmation email.
-        Mail::to($appointment->customer->email)->queue(new AppointmentRescheduledMail($appointment));
+        if ($appointment->customer->email !== null) {
+            Mail::to($appointment->customer->email)->queue(new AppointmentRescheduledMail($appointment));
+        }
 
         $this->rescheduleAppointmentId = null;
         unset($this->appointments, $this->rescheduleAppointment, $this->rescheduleSlots);
@@ -226,7 +256,8 @@ new #[Title('Appointments')] class extends Component
     {
         Gate::authorize('create', [Appointment::class, $this->team]);
 
-        $this->reset('newServiceId', 'newStaffId', 'newSlot', 'customerName', 'customerEmail', 'customerPhone', 'newNotes');
+        $this->reset('newServiceId', 'newStaffId', 'newSlot', 'customerName', 'customerEmail', 'customerPhone', 'newNotes', 'existingCustomerId', 'customerLookup');
+        unset($this->customerLookupMatches);
         $this->newDate = CarbonImmutable::now($this->team->timezone)->format('Y-m-d');
         $this->newStaffId = $this->canManage ? null : $this->ownStaff?->id;
         $this->resetErrorBag();
@@ -274,16 +305,31 @@ new #[Title('Appointments')] class extends Component
     {
         Gate::authorize('create', [Appointment::class, $this->team]);
 
+        $customerRules = $this->existingCustomerId !== null
+            ? [
+                'existingCustomerId' => ['required', 'integer', Rule::exists('customers', 'id')->where('team_id', $this->team->id)],
+            ]
+            : [
+                'customerName' => ['required', 'string', 'max:255'],
+                'customerEmail' => ['nullable', 'required_without:customerPhone', 'string', 'email', 'max:255'],
+                'customerPhone' => ['nullable', 'required_without:customerEmail', 'string', 'max:64'],
+            ];
+
         $validated = $this->validate([
-            'customerName' => ['required', 'string', 'max:255'],
-            'customerEmail' => ['required', 'string', 'email', 'max:255'],
-            'customerPhone' => ['nullable', 'string', 'max:64'],
+            ...$customerRules,
             'newNotes' => ['nullable', 'string', 'max:2000'],
             'newServiceId' => ['required', 'integer', Rule::exists('services', 'id')->where('team_id', $this->team->id)],
             'newStaffId' => ['required', 'integer', Rule::exists('staff', 'id')->where('team_id', $this->team->id)],
+        ], [
+            'customerEmail.required_without' => __('Enter a phone number or an email.'),
+            'customerPhone.required_without' => __('Enter a phone number or an email.'),
         ]);
 
         $this->ensureOwnStaffRecord($validated['newStaffId']);
+
+        $existingCustomer = $this->existingCustomerId !== null
+            ? Customer::query()->findOrFail($this->existingCustomerId)
+            : null;
 
         if ($this->newSlot === null) {
             throw ValidationException::withMessages([
@@ -296,10 +342,11 @@ new #[Title('Appointments')] class extends Component
                 serviceId: $validated['newServiceId'],
                 staffId: $validated['newStaffId'],
                 startsAt: CarbonImmutable::parse($this->newSlot)->utc(),
-                customerName: $validated['customerName'],
-                customerEmail: $validated['customerEmail'],
-                customerPhone: $validated['customerPhone'] !== '' ? $validated['customerPhone'] : null,
+                customerName: $existingCustomer->name ?? $validated['customerName'],
+                customerEmail: $existingCustomer?->email ?? (filled($validated['customerEmail'] ?? null) ? $validated['customerEmail'] : null),
+                customerPhone: $existingCustomer?->phone ?? (filled($validated['customerPhone'] ?? null) ? $validated['customerPhone'] : null),
                 notes: $validated['newNotes'] !== '' ? $validated['newNotes'] : null,
+                customerId: $existingCustomer?->id,
             ));
         } catch (SlotNoLongerAvailableException $exception) {
             $this->newSlot = null;
@@ -310,14 +357,138 @@ new #[Title('Appointments')] class extends Component
             ]);
         }
 
-        Mail::to($booked->appointment->customer->email)->queue(
-            new AppointmentConfirmationMail($booked->appointment, $booked->rawManageToken),
-        );
+        $notified = $booked->appointment->customer->email !== null;
+
+        if ($notified) {
+            Mail::to($booked->appointment->customer->email)->queue(
+                new AppointmentConfirmationMail($booked->appointment, $booked->rawManageToken),
+            );
+        }
 
         unset($this->appointments);
 
         Flux::modal('new-appointment')->close();
-        Flux::toast(variant: 'success', text: __('Appointment created. The customer has been notified.'));
+        Flux::toast(variant: 'success', text: $notified
+            ? __('Appointment created. The customer has been notified.')
+            : __('Appointment created. The client has no email, so no confirmation was sent.'));
+    }
+
+    public function selectExistingCustomer(int $customerId): void
+    {
+        $customer = Customer::query()->findOrFail($customerId);
+
+        $this->existingCustomerId = $customer->id;
+        $this->customerLookup = $customer->name;
+        $this->resetErrorBag(['customerName', 'customerEmail', 'customerPhone']);
+        unset($this->customerLookupMatches);
+    }
+
+    public function clearExistingCustomer(): void
+    {
+        $this->existingCustomerId = null;
+        $this->customerLookup = '';
+        unset($this->customerLookupMatches);
+    }
+
+    public function updatedCustomerLookup(): void
+    {
+        $this->existingCustomerId = null;
+        unset($this->customerLookupMatches);
+    }
+
+    public function openNotesModal(int $appointmentId): void
+    {
+        $appointment = Appointment::query()->findOrFail($appointmentId);
+
+        Gate::authorize('update', $appointment);
+
+        $this->notesAppointmentId = $appointment->id;
+        $this->editNotes = $appointment->notes ?? '';
+        $this->resetErrorBag('editNotes');
+
+        Flux::modal('edit-notes')->show();
+    }
+
+    public function saveNotes(): void
+    {
+        $appointment = Appointment::query()->findOrFail($this->notesAppointmentId);
+
+        Gate::authorize('update', $appointment);
+
+        $validated = $this->validate([
+            'editNotes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $appointment->update(['notes' => filled($validated['editNotes']) ? $validated['editNotes'] : null]);
+
+        $this->notesAppointmentId = null;
+        unset($this->appointments, $this->detailAppointment);
+
+        Flux::modal('edit-notes')->close();
+        Flux::toast(variant: 'success', text: __('Appointment notes saved.'));
+    }
+
+    public function openPaymentModal(int $appointmentId): void
+    {
+        Gate::authorize('create', [FinancialTransaction::class, $this->team]);
+
+        $appointment = Appointment::query()->with('service')->findOrFail($appointmentId);
+
+        $this->paymentAppointmentId = $appointment->id;
+        $this->paymentAmount = Money::toInput($appointment->service->price_minor);
+        $this->paymentMethod = PaymentMethod::Pix->value;
+        $this->paymentStatus = TransactionStatus::Paid->value;
+        $this->paymentDate = CarbonImmutable::now($this->team->timezone)->format('Y-m-d');
+        $this->resetErrorBag();
+        unset($this->paymentAppointment);
+
+        Flux::modal('register-payment')->show();
+    }
+
+    /**
+     * Register the payment of an appointment as income in the finance
+     * module, linked to the appointment, client and professional.
+     */
+    public function savePayment(): void
+    {
+        Gate::authorize('create', [FinancialTransaction::class, $this->team]);
+
+        $appointment = Appointment::query()->with(['service', 'customer'])->findOrFail($this->paymentAppointmentId);
+
+        $validated = $this->validate([
+            'paymentAmount' => ['required', 'string', 'max:20'],
+            'paymentMethod' => ['required', Rule::enum(PaymentMethod::class)],
+            'paymentStatus' => ['required', Rule::enum(TransactionStatus::class)],
+            'paymentDate' => ['required', 'date_format:Y-m-d'],
+        ]);
+
+        $amountMinor = Money::parseToMinor($validated['paymentAmount']);
+
+        if ($amountMinor === null || $amountMinor <= 0 || $amountMinor > 100_000_000_00) {
+            throw ValidationException::withMessages([
+                'paymentAmount' => __('Enter a valid amount greater than zero, for example 150,00.'),
+            ]);
+        }
+
+        FinancialTransaction::create([
+            'type' => TransactionType::Income,
+            'status' => TransactionStatus::from($validated['paymentStatus']),
+            'category' => __('Procedure'),
+            'description' => $appointment->service->name,
+            'amount_minor' => $amountMinor,
+            'occurred_on' => $validated['paymentDate'],
+            'payment_method' => PaymentMethod::from($validated['paymentMethod']),
+            'appointment_id' => $appointment->id,
+            'customer_id' => $appointment->customer_id,
+            'staff_id' => $appointment->staff_id,
+            'created_by' => Auth::id(),
+        ]);
+
+        $this->paymentAppointmentId = null;
+        unset($this->appointments);
+
+        Flux::modal('register-payment')->close();
+        Flux::toast(variant: 'success', text: __('Payment registered.'));
     }
 
     /**
@@ -353,6 +524,10 @@ new #[Title('Appointments')] class extends Component
 
         return Appointment::query()
             ->with(['staff', 'service', 'customer'])
+            ->when($this->canRegisterPayments, fn ($query) => $query->withSum(
+                ['transactions as paid_minor' => fn ($sum) => $sum->income()->paid()],
+                'amount_minor',
+            ))
             ->when(! $this->canManage, fn ($query) => $query->where('staff_id', $this->ownStaff?->id ?? 0))
             ->when($this->canManage && $this->staffFilter !== '', fn ($query) => $query->where('staff_id', (int) $this->staffFilter))
             ->when($this->serviceFilter !== '', fn ($query) => $query->where('service_id', (int) $this->serviceFilter))
@@ -487,6 +662,46 @@ new #[Title('Appointments')] class extends Component
     }
 
     /**
+     * Owners and admins register payments (finance module).
+     */
+    #[Computed]
+    public function canRegisterPayments(): bool
+    {
+        return Gate::allows('create', [FinancialTransaction::class, $this->team]);
+    }
+
+    #[Computed]
+    public function paymentAppointment(): ?Appointment
+    {
+        return $this->paymentAppointmentId === null
+            ? null
+            : Appointment::query()->with(['service', 'customer'])->find($this->paymentAppointmentId);
+    }
+
+    /**
+     * Registered clients matching the lookup in the new-appointment form.
+     *
+     * @return EloquentCollection<int, Customer>
+     */
+    #[Computed]
+    public function customerLookupMatches(): EloquentCollection
+    {
+        $term = trim($this->customerLookup);
+
+        if ($this->existingCustomerId !== null || mb_strlen($term) < 2) {
+            return new EloquentCollection;
+        }
+
+        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term).'%';
+
+        return Customer::query()
+            ->where(fn ($query) => $query->where('name', 'ilike', $like)->orWhere('phone', 'ilike', $like)->orWhere('email', 'ilike', $like))
+            ->orderBy('name')
+            ->limit(8)
+            ->get(['id', 'name', 'phone', 'email']);
+    }
+
+    /**
      * The staff record linked to the acting user's own membership, if any:
      * the "own" appointments of a staff-role member (FR-APPT-2).
      */
@@ -596,6 +811,9 @@ new #[Title('Appointments')] class extends Component
                             </flux:table.cell>
                             <flux:table.cell>
                                 <x-appointments.status-badge :status="$appointment->status" />
+                                @if ($this->canRegisterPayments && (int) $appointment->paid_minor > 0)
+                                    <flux:badge size="sm" color="emerald" icon="banknotes" class="ms-1" data-test="appointment-paid-badge">{{ \App\Models\FinancialTransaction::money((int) $appointment->paid_minor, $team->currency) }}</flux:badge>
+                                @endif
                             </flux:table.cell>
                             <flux:table.cell align="end">
                                 <flux:dropdown position="bottom" align="end">
@@ -604,6 +822,16 @@ new #[Title('Appointments')] class extends Component
                                         <flux:menu.item icon="eye" wire:click="openDetail({{ $appointment->id }})" data-test="appointment-view-button">
                                             {{ __('View details') }}
                                         </flux:menu.item>
+
+                                        <flux:menu.item icon="pencil-square" wire:click="openNotesModal({{ $appointment->id }})" data-test="appointment-notes-button">
+                                            {{ __('Edit notes') }}
+                                        </flux:menu.item>
+
+                                        @if ($this->canRegisterPayments && $appointment->status !== \App\Enums\AppointmentStatus::Cancelled)
+                                            <flux:menu.item icon="banknotes" wire:click="openPaymentModal({{ $appointment->id }})" data-test="appointment-payment-button">
+                                                {{ __('Register payment') }}
+                                            </flux:menu.item>
+                                        @endif
 
                                         @if (! $appointment->status->isTerminal())
                                             <flux:menu.item icon="clock" wire:click="openRescheduleModal({{ $appointment->id }})" data-test="appointment-reschedule-button">
@@ -708,18 +936,98 @@ new #[Title('Appointments')] class extends Component
         </div>
     </flux:modal>
 
+    <flux:modal name="edit-notes" focusable class="max-w-lg">
+        <form wire:submit="saveNotes" class="space-y-6">
+            <div>
+                <flux:heading size="lg">{{ __('Edit notes') }}</flux:heading>
+                <flux:subheading>{{ __('Internal notes about this appointment.') }}</flux:subheading>
+            </div>
+            <flux:textarea wire:model="editNotes" :label="__('Notes')" rows="4" data-test="edit-notes-input" />
+            <div class="flex justify-end space-x-2 rtl:space-x-reverse">
+                <flux:modal.close>
+                    <flux:button variant="filled">{{ __('Cancel') }}</flux:button>
+                </flux:modal.close>
+                <flux:button variant="primary" type="submit" data-test="edit-notes-save">{{ __('Save') }}</flux:button>
+            </div>
+        </form>
+    </flux:modal>
+
+    @if ($this->canRegisterPayments)
+        <flux:modal name="register-payment" focusable class="max-w-lg">
+            <form wire:submit="savePayment" class="space-y-6">
+                <div>
+                    <flux:heading size="lg">{{ __('Register payment') }}</flux:heading>
+                    <flux:subheading>
+                        @if ($this->paymentAppointment)
+                            {{ __(':service for :customer', ['service' => $this->paymentAppointment->service->name, 'customer' => $this->paymentAppointment->customer->name]) }}
+                        @endif
+                    </flux:subheading>
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <flux:input wire:model="paymentAmount" :label="__('Amount')" required inputmode="decimal" placeholder="150,00" data-test="payment-amount" />
+                    <flux:input wire:model="paymentDate" type="date" :label="__('Date')" required data-test="payment-date" />
+                    <flux:select wire:model="paymentMethod" :label="__('Payment method')" data-test="payment-method">
+                        @foreach (\App\Enums\PaymentMethod::cases() as $method)
+                            <flux:select.option value="{{ $method->value }}">{{ $method->label() }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                    <flux:select wire:model="paymentStatus" :label="__('Status')" data-test="payment-status">
+                        @foreach (\App\Enums\TransactionStatus::cases() as $status)
+                            <flux:select.option value="{{ $status->value }}">{{ $status->label() }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                </div>
+                <div class="flex justify-end space-x-2 rtl:space-x-reverse">
+                    <flux:modal.close>
+                        <flux:button variant="filled">{{ __('Cancel') }}</flux:button>
+                    </flux:modal.close>
+                    <flux:button variant="primary" type="submit" data-test="payment-save">{{ __('Register payment') }}</flux:button>
+                </div>
+            </form>
+        </flux:modal>
+    @endif
+
     @if ($this->canCreate)
         <flux:modal name="new-appointment" focusable class="max-w-lg">
             <form wire:submit="createAppointment" class="space-y-6">
                 <div>
                     <flux:heading size="lg">{{ __('New appointment') }}</flux:heading>
-                    <flux:subheading>{{ __('Book a slot for a customer. They receive a confirmation email.') }}</flux:subheading>
+                    <flux:subheading>{{ __('Book a slot for a client. Busy times are never offered.') }}</flux:subheading>
                 </div>
 
                 <div class="space-y-4">
-                    <flux:input wire:model="customerName" :label="__('Customer name')" required data-test="new-customer-name" />
-                    <flux:input wire:model="customerEmail" type="email" :label="__('Customer email')" required data-test="new-customer-email" />
-                    <flux:input wire:model="customerPhone" type="tel" :label="__('Customer phone')" :description="__('Optional')" data-test="new-customer-phone" />
+                    <div class="relative">
+                        <flux:input wire:model.live.debounce.300ms="customerLookup" icon="magnifying-glass" :label="__('Registered client')" :placeholder="__('Search by name, phone or email')" autocomplete="off" data-test="new-customer-lookup" />
+                        @if ($existingCustomerId !== null)
+                            <div class="mt-2 flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400" data-test="new-customer-selected">
+                                <flux:icon.check-circle class="size-4" /> {{ __('Registered client selected') }}
+                                <flux:button size="xs" variant="ghost" wire:click="clearExistingCustomer">{{ __('Change') }}</flux:button>
+                            </div>
+                        @elseif ($this->customerLookupMatches->isNotEmpty())
+                            <ul class="absolute z-30 mt-1 w-full overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+                                @foreach ($this->customerLookupMatches as $match)
+                                    <li>
+                                        <button type="button" wire:click="selectExistingCustomer({{ $match->id }})" class="w-full px-3 py-2 text-left text-sm hover:bg-zinc-50 focus:bg-zinc-50 focus:outline-none dark:hover:bg-zinc-800" data-test="new-customer-option">
+                                            <span class="font-medium text-zinc-900 dark:text-white">{{ $match->name }}</span>
+                                            <span class="text-zinc-500 dark:text-zinc-400">{{ $match->phone ?? $match->email }}</span>
+                                        </button>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    </div>
+
+                    @if ($existingCustomerId === null)
+                        <div class="space-y-4 rounded-lg border border-dashed border-zinc-300 p-4 dark:border-zinc-600">
+                            <flux:text size="sm">{{ __('Or register a new client:') }}</flux:text>
+                            <flux:input wire:model="customerName" :label="__('Customer name')" data-test="new-customer-name" />
+                            <div class="grid gap-4 sm:grid-cols-2">
+                                <flux:input wire:model="customerPhone" type="tel" :label="__('Phone / WhatsApp')" data-test="new-customer-phone" />
+                                <flux:input wire:model="customerEmail" type="email" :label="__('Customer email')" data-test="new-customer-email" />
+                            </div>
+                            <flux:text size="sm">{{ __('With an email, the client receives the confirmation automatically.') }}</flux:text>
+                        </div>
+                    @endif
 
                     <flux:select wire:model.live="newServiceId" :label="__('Service')" data-test="new-service-select">
                         <flux:select.option value="">{{ __('Choose a service') }}</flux:select.option>

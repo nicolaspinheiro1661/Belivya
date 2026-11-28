@@ -409,12 +409,35 @@ new #[Layout('layouts::booking')] class extends Component
 
 <div>
     <header class="mb-8 text-center">
+        @if ($team->logoUrl())
+            <img src="{{ $team->logoUrl() }}" alt="{{ __('Logo of :name', ['name' => $team->name]) }}" class="mx-auto mb-4 max-h-20 max-w-48 object-contain" data-test="booking-clinic-logo">
+        @endif
         <flux:heading size="xl" level="1" class="font-display !text-4xl !font-semibold">{{ $team->name }}</flux:heading>
-        @if ($team->contact_email)
-            <flux:text class="mt-1">
-                {{ __('Questions? Contact') }}
-                <a href="mailto:{{ $team->contact_email }}" class="rounded-md font-medium text-brand-700 underline hover:text-brand-800 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:text-brand-300 dark:hover:text-brand-200">{{ $team->contact_email }}</a>
-            </flux:text>
+
+        <div class="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-sm text-zinc-600 dark:text-zinc-400" data-test="booking-clinic-contact">
+            @if ($team->formattedAddress())
+                <span class="inline-flex items-center gap-1.5"><flux:icon.map-pin class="size-4" />{{ $team->formattedAddress() }}</span>
+            @endif
+            @if ($team->phone)
+                <a href="tel:{{ preg_replace('/[^0-9+]/', '', $team->phone) }}" class="inline-flex items-center gap-1.5 rounded-md hover:text-zinc-900 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:hover:text-white"><flux:icon.phone class="size-4" />{{ $team->phone }}</a>
+            @endif
+            @if ($team->contact_email)
+                <a href="mailto:{{ $team->contact_email }}" class="inline-flex items-center gap-1.5 rounded-md font-medium text-brand-700 underline hover:text-brand-800 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:text-brand-300 dark:hover:text-brand-200"><flux:icon.envelope class="size-4" />{{ $team->contact_email }}</a>
+            @endif
+        </div>
+
+        @if ($team->hasOpeningHours())
+            <details class="mx-auto mt-3 max-w-xs text-sm text-zinc-600 dark:text-zinc-400" data-test="booking-opening-hours">
+                <summary class="cursor-pointer rounded-md font-medium text-zinc-700 hover:text-zinc-900 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:text-zinc-300">{{ __('Opening hours') }}</summary>
+                <dl class="mt-2 space-y-1 text-left">
+                    @foreach ($team->weeklyOpeningHours() as $weekday => $hours)
+                        <div class="flex justify-between gap-4">
+                            <dt>{{ \Carbon\CarbonImmutable::now()->startOfWeek()->addDays($weekday - 1)->locale(app()->getLocale())->isoFormat('dddd') }}</dt>
+                            <dd class="tabular-nums">{{ $hours['open'] ? $hours['start'].' - '.$hours['end'] : __('Closed') }}</dd>
+                        </div>
+                    @endforeach
+                </dl>
+            </details>
         @endif
     </header>
 
@@ -447,7 +470,11 @@ new #[Layout('layouts::booking')] class extends Component
                     @foreach ($this->services as $service)
                         <li>
                             <button type="button" wire:click="chooseService({{ $service->id }})" data-test="booking-service-button"
-                                class="w-full rounded-lg border border-zinc-200 px-4 py-4 text-left transition hover:border-brand-500 hover:bg-brand-50 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:border-zinc-700 dark:hover:border-brand-400 dark:hover:bg-zinc-800">
+                                class="flex w-full items-start gap-4 rounded-lg border border-zinc-200 px-4 py-4 text-left transition hover:border-brand-500 hover:bg-brand-50 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:border-zinc-700 dark:hover:border-brand-400 dark:hover:bg-zinc-800">
+                                @if ($service->imageUrl())
+                                    <img src="{{ $service->imageUrl() }}" alt="" class="size-16 shrink-0 rounded-lg object-cover" data-test="booking-service-image">
+                                @endif
+                                <span class="min-w-0 flex-1">
                                 <span class="block font-medium text-zinc-900 dark:text-white">{{ $service->name }}</span>
                                 <span class="mt-1 block text-sm text-zinc-600 dark:text-zinc-400">
                                     {{ __(':minutes minutes', ['minutes' => $service->duration_minutes]) }}
@@ -458,6 +485,7 @@ new #[Layout('layouts::booking')] class extends Component
                                 @if ($service->description)
                                     <span class="mt-1 block text-sm text-zinc-500 dark:text-zinc-400">{{ $service->description }}</span>
                                 @endif
+                                </span>
                             </button>
                         </li>
                     @endforeach
@@ -477,8 +505,16 @@ new #[Layout('layouts::booking')] class extends Component
                 @foreach ($this->staffOptions as $staffMember)
                     <li>
                         <button type="button" wire:click="chooseStaff('{{ $staffMember->id }}')" data-test="booking-staff-button"
-                            class="w-full rounded-lg border border-zinc-200 px-4 py-4 text-left font-medium text-zinc-900 transition hover:border-brand-500 hover:bg-brand-50 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:border-zinc-700 dark:text-white dark:hover:border-brand-400 dark:hover:bg-zinc-800">
-                            {{ $staffMember->name }}
+                            class="flex w-full items-center gap-3 rounded-lg border border-zinc-200 px-4 py-3 text-left font-medium text-zinc-900 transition hover:border-brand-500 hover:bg-brand-50 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:border-zinc-700 dark:text-white dark:hover:border-brand-400 dark:hover:bg-zinc-800">
+                            @if ($staffMember->photoUrl())
+                                <img src="{{ $staffMember->photoUrl() }}" alt="" class="size-11 shrink-0 rounded-full object-cover" data-test="booking-staff-photo">
+                            @endif
+                            <span>
+                                {{ $staffMember->name }}
+                                @if ($staffMember->specialties)
+                                    <span class="block text-sm font-normal text-zinc-600 dark:text-zinc-400">{{ $staffMember->specialties }}</span>
+                                @endif
+                            </span>
                         </button>
                     </li>
                 @endforeach

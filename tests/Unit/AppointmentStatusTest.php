@@ -1,12 +1,16 @@
 <?php
 
 use App\Enums\AppointmentStatus;
+use Tests\TestCase;
 
 /**
  * The FR-APPT-4 status model: which statuses reserve time, which are
  * terminal, and the exact allowed-transition matrix. Booking-domain logic
  * carries elevated coverage and mutation targets (test-plan.md).
  */
+// Labels go through the translator, which needs the booted application.
+uses(TestCase::class);
+
 covers(AppointmentStatus::class);
 
 test('only pending and confirmed reserve the staff members time', function () {

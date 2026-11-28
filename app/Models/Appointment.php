@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -54,6 +55,16 @@ class Appointment extends TenantModel
 {
     /** @use HasFactory<AppointmentFactory> */
     use HasFactory;
+
+    /**
+     * Get the payments registered for this appointment.
+     *
+     * @return HasMany<FinancialTransaction, $this>
+     */
+    public function transactions(): HasMany
+    {
+        return $this->hasMany(FinancialTransaction::class);
+    }
 
     /**
      * Get the staff member for this appointment.

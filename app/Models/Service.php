@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Number;
 
 /**
@@ -26,6 +27,7 @@ use Illuminate\Support\Number;
  * @property int|null $price_minor
  * @property CalendarColor $color
  * @property bool $is_active
+ * @property string|null $image_path
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Team $team
@@ -41,6 +43,7 @@ use Illuminate\Support\Number;
     'price_minor',
     'color',
     'is_active',
+    'image_path',
 ])]
 class Service extends TenantModel
 {
@@ -79,6 +82,14 @@ class Service extends TenantModel
         }
 
         return Number::currency($this->price_minor / 100, in: $currency) ?: null;
+    }
+
+    /**
+     * Public URL of the procedure image, or null when none was uploaded.
+     */
+    public function imageUrl(): ?string
+    {
+        return $this->image_path === null ? null : Storage::disk('public')->url($this->image_path);
     }
 
     /**

@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * A bookable staff member of a tenant (FR-STAFF-1). Optionally linked to a
@@ -24,13 +25,15 @@ use Illuminate\Support\Carbon;
  * @property string|null $email
  * @property CalendarColor $color
  * @property bool $is_active
+ * @property string|null $photo_path
+ * @property string|null $specialties
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Team $team
  * @property-read Membership|null $membership
  * @property-read Collection<int, Service> $services
  */
-#[Fillable(['team_id', 'membership_id', 'name', 'email', 'color', 'is_active'])]
+#[Fillable(['team_id', 'membership_id', 'name', 'email', 'color', 'is_active', 'photo_path', 'specialties'])]
 class Staff extends TenantModel
 {
     /** @use HasFactory<StaffFactory> */
@@ -92,6 +95,14 @@ class Staff extends TenantModel
     public function scopeBookable(Builder $query): void
     {
         $query->where('is_active', true);
+    }
+
+    /**
+     * Public URL of the professional's photo, or null when none was uploaded.
+     */
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path === null ? null : Storage::disk('public')->url($this->photo_path);
     }
 
     /**

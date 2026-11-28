@@ -3,12 +3,15 @@
 use App\Enums\TeamRole;
 use App\Models\Appointment;
 use App\Models\AvailabilityRule;
+use App\Models\Customer;
+use App\Models\FinancialTransaction;
 use App\Models\Service;
 use App\Models\Staff;
 use App\Models\Team;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -243,6 +246,153 @@ new #[Title('Dashboard')] class extends Component
     }
 
     /**
+     * Total registered clients of the clinic.
+     */
+    #[Computed]
+    public function totalCustomers(): int
+    {
+        return Customer::query()->count();
+    }
+
+    /**
+     * Financial figures are shown to owners and admins only.
+     */
+    #[Computed]
+    public function canSeeFinance(): bool
+    {
+        return Gate::allows('viewAny', [FinancialTransaction::class, $this->team]);
+    }
+
+    /**
+     * This month's paid income and expenses, and pending income, from one
+     * grouped aggregate (Belivya finance module).
+     *
+     * @return array{income: int, expense: int, balance: int, receivable: int}
+     */
+    #[Computed]
+    public function financeSummary(): array
+    {
+        if (! $this->canSeeFinance) {
+            return ['income' => 0, 'expense' => 0, 'balance' => 0, 'receivable' => 0];
+        }
+
+        $monthStart = CarbonImmutable::now($this->team->timezone)->startOfMonth();
+
+        $totals = FinancialTransaction::query()
+            ->whereBetween('occurred_on', [$monthStart->toDateString(), $monthStart->endOfMonth()->toDateString()])
+            ->groupBy('type', 'status')
+            ->selectRaw('type, status, sum(amount_minor) as total')
+            ->get()
+            ->mapWithKeys(fn ($row): array => [$row->type->value.'.'.$row->status->value => (int) $row->getAttribute('total')]);
+
+        $income = (int) $totals->get('income.paid', 0);
+        $expense = (int) $totals->get('expense.paid', 0);
+
+        return [
+            'income' => $income,
+            'expense' => $expense,
+            'balance' => $income - $expense,
+            'receivable' => (int) $totals->get('income.pending', 0),
+        ];
+    }
+
+    /**
+     * Paid income over the last six months (bars), one grouped query.
+     *
+     * @return list<array{label: string, total: int, percent: int}>
+     */
+    #[Computed]
+    public function revenueChart(): array
+    {
+        if (! $this->canSeeFinance) {
+            return [];
+        }
+
+        $end = CarbonImmutable::now($this->team->timezone)->startOfMonth();
+        $start = $end->subMonths(5);
+
+        $totals = FinancialTransaction::query()
+            ->income()
+            ->paid()
+            ->whereBetween('occurred_on', [$start->toDateString(), $end->endOfMonth()->toDateString()])
+            ->groupByRaw("to_char(occurred_on, 'YYYY-MM')")
+            ->selectRaw("to_char(occurred_on, 'YYYY-MM') as period, sum(amount_minor) as total")
+            ->pluck('total', 'period');
+
+        $max = max(1, (int) $totals->max());
+        $chart = [];
+
+        for ($cursor = $start; $cursor->lessThanOrEqualTo($end); $cursor = $cursor->addMonth()) {
+            $total = (int) $totals->get($cursor->format('Y-m'), 0);
+
+            $chart[] = [
+                'label' => $cursor->locale(app()->getLocale())->isoFormat('MMM'),
+                'total' => $total,
+                'percent' => (int) round($total / $max * 100),
+            ];
+        }
+
+        return $chart;
+    }
+
+    /**
+     * Reserving appointments per day for the next seven days (bars).
+     *
+     * @return list<array{label: string, count: int, percent: int}>
+     */
+    #[Computed]
+    public function appointmentsChart(): array
+    {
+        $start = CarbonImmutable::now($this->team->timezone)->startOfDay();
+
+        $counts = Appointment::query()
+            ->reservingTime()
+            ->where('starts_at', '>=', $start->utc())
+            ->where('starts_at', '<', $start->addDays(self::UPCOMING_DAYS)->utc())
+            ->get(['starts_at'])
+            ->countBy(fn (Appointment $appointment): string => CarbonImmutable::parse($appointment->starts_at)->setTimezone($this->team->timezone)->format('Y-m-d'));
+
+        $max = max(1, (int) $counts->max());
+        $chart = [];
+
+        for ($offset = 0; $offset < self::UPCOMING_DAYS; $offset++) {
+            $date = $start->addDays($offset);
+            $count = (int) $counts->get($date->format('Y-m-d'), 0);
+
+            $chart[] = [
+                'label' => $date->locale(app()->getLocale())->isoFormat('ddd D'),
+                'count' => $count,
+                'percent' => (int) round($count / $max * 100),
+            ];
+        }
+
+        return $chart;
+    }
+
+    /**
+     * The next reserving appointments from now on (any day).
+     *
+     * @return EloquentCollection<int, Appointment>
+     */
+    #[Computed]
+    public function upcomingAppointments(): EloquentCollection
+    {
+        return Appointment::query()
+            ->with(['staff', 'service', 'customer'])
+            ->reservingTime()
+            ->where('starts_at', '>=', CarbonImmutable::now())
+            ->orderBy('starts_at')
+            ->orderBy('id')
+            ->limit(6)
+            ->get();
+    }
+
+    public function money(int $minor): string
+    {
+        return FinancialTransaction::money($minor, $this->team->currency);
+    }
+
+    /**
      * A staff-role member whose membership has no staff record cannot take
      * bookings yet; an admin has to link them (Epic 04 AC-7).
      */
@@ -322,7 +472,7 @@ new #[Title('Dashboard')] class extends Component
                         ])
                     >
                         @if ($step['done'])
-                            <flux:icon.check-circle variant="solid" class="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                            <flux:icon.check-circle variant="solid" class="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                         @else
                             <span aria-hidden="true" @class([
                                 'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border text-xs font-semibold',
@@ -391,6 +541,12 @@ new #[Title('Dashboard')] class extends Component
                 <flux:heading size="xl" class="mt-2 tabular-nums">{{ $this->upcomingCount }}</flux:heading>
             </div>
 
+            <div class="rounded-xl border border-zinc-200 p-6 dark:border-zinc-700" data-test="metric-customers">
+                <flux:text>{{ __('Registered clients') }}</flux:text>
+                <flux:heading size="xl" class="mt-2 tabular-nums">{{ $this->totalCustomers }}</flux:heading>
+                <flux:link :href="route('customers.index', ['current_team' => $team->slug])" wire:navigate class="mt-2 inline-block text-sm">{{ __('View clients') }}</flux:link>
+            </div>
+
             <div class="rounded-xl border border-zinc-200 p-6 dark:border-zinc-700 sm:col-span-2 lg:col-span-1" data-test="staff-load">
                 <flux:text>{{ __('Per-staff load (next 7 days)') }}</flux:text>
                 <ul class="mt-3 space-y-3">
@@ -414,7 +570,59 @@ new #[Title('Dashboard')] class extends Component
             </div>
         </div>
 
-        <div class="mt-4 grid gap-4 lg:grid-cols-2">
+        @if ($this->canSeeFinance)
+            <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-test="dashboard-finance">
+                <div class="rounded-xl border border-zinc-200 bg-champagne/50 p-6 dark:border-zinc-700 dark:bg-zinc-800" data-test="metric-revenue">
+                    <flux:text>{{ __('Revenue this month') }}</flux:text>
+                    <p class="mt-2 text-2xl font-semibold tabular-nums text-zinc-900 dark:text-white">{{ $this->money($this->financeSummary['income']) }}</p>
+                </div>
+                <div class="rounded-xl border border-zinc-200 p-6 dark:border-zinc-700" data-test="metric-expenses">
+                    <flux:text>{{ __('Expenses this month') }}</flux:text>
+                    <p class="mt-2 text-2xl font-semibold tabular-nums text-zinc-900 dark:text-white">{{ $this->money($this->financeSummary['expense']) }}</p>
+                </div>
+                <div class="rounded-xl border border-zinc-200 p-6 dark:border-zinc-700" data-test="metric-balance">
+                    <flux:text>{{ __('Balance this month') }}</flux:text>
+                    <p @class(['mt-2 text-2xl font-semibold tabular-nums', 'text-zinc-900 dark:text-white' => $this->financeSummary['balance'] >= 0, 'text-red-700 dark:text-red-400' => $this->financeSummary['balance'] < 0])>{{ $this->money($this->financeSummary['balance']) }}</p>
+                </div>
+                <div class="rounded-xl border border-zinc-200 p-6 dark:border-zinc-700" data-test="metric-receivable">
+                    <flux:text>{{ __('To receive (pending)') }}</flux:text>
+                    <p class="mt-2 text-2xl font-semibold tabular-nums text-zinc-900 dark:text-white">{{ $this->money($this->financeSummary['receivable']) }}</p>
+                    <flux:link :href="route('finance.index', ['current_team' => $team->slug])" wire:navigate class="mt-2 inline-block text-sm">{{ __('Open finance') }}</flux:link>
+                </div>
+            </div>
+        @endif
+
+        <div @class(['mt-4 grid gap-4', 'lg:grid-cols-2' => $this->canSeeFinance])>
+            @if ($this->canSeeFinance)
+                <div class="rounded-xl border border-zinc-200 p-6 dark:border-zinc-700" data-test="revenue-chart">
+                    <flux:heading size="lg">{{ __('Revenue, last 6 months') }}</flux:heading>
+                    <div class="mt-6 flex h-40 items-end gap-3" role="img" aria-label="{{ __('Revenue, last 6 months') }}">
+                        @foreach ($this->revenueChart as $bar)
+                            <div class="flex h-full flex-1 flex-col items-center justify-end gap-2" wire:key="revenue-{{ $loop->index }}">
+                                <span class="text-[11px] tabular-nums text-zinc-600 dark:text-zinc-400">{{ $bar['total'] > 0 ? $this->money($bar['total']) : '' }}</span>
+                                <div class="w-full max-w-10 rounded-t bg-brand-600" style="height: {{ max($bar['percent'], $bar['total'] > 0 ? 3 : 1) }}%"></div>
+                                <span class="text-xs text-zinc-600 dark:text-zinc-400">{{ $bar['label'] }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
+            <div class="rounded-xl border border-zinc-200 p-6 dark:border-zinc-700" data-test="appointments-chart">
+                <flux:heading size="lg">{{ __('Appointments, next 7 days') }}</flux:heading>
+                <div class="mt-6 flex h-40 items-end gap-3" role="img" aria-label="{{ __('Appointments, next 7 days') }}">
+                    @foreach ($this->appointmentsChart as $bar)
+                        <div class="flex h-full flex-1 flex-col items-center justify-end gap-2" wire:key="appointments-bar-{{ $loop->index }}">
+                            <span class="text-xs font-medium tabular-nums text-zinc-700 dark:text-zinc-300">{{ $bar['count'] }}</span>
+                            <div class="w-full max-w-10 rounded-t bg-zinc-400 dark:bg-zinc-500" style="height: {{ max($bar['percent'], $bar['count'] > 0 ? 3 : 1) }}%"></div>
+                            <span class="text-xs text-zinc-600 dark:text-zinc-400">{{ $bar['label'] }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-4 grid gap-4 lg:grid-cols-3">
             <div class="rounded-xl border border-zinc-200 p-6 dark:border-zinc-700" data-test="today-list">
                 <flux:heading size="lg">{{ __('Today') }}</flux:heading>
 
@@ -434,6 +642,29 @@ new #[Title('Dashboard')] class extends Component
                                     {{ $appointment->staff->name }}
                                 </span>
                                 <x-appointments.status-badge :status="$appointment->status" />
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+
+            <div class="rounded-xl border border-zinc-200 p-6 dark:border-zinc-700" data-test="upcoming-list">
+                <flux:heading size="lg">{{ __('Next appointments') }}</flux:heading>
+
+                @if ($this->upcomingAppointments->isEmpty())
+                    <flux:text class="mt-3" data-test="upcoming-empty">{{ __('No upcoming appointments.') }}</flux:text>
+                @else
+                    <ul class="mt-3 divide-y divide-zinc-100 dark:divide-zinc-700">
+                        @foreach ($this->upcomingAppointments as $appointment)
+                            <li wire:key="upcoming-{{ $appointment->id }}" class="py-3" data-test="upcoming-row">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-medium">{{ $appointment->customer->name }}</span>
+                                    <span class="text-sm tabular-nums text-zinc-600 dark:text-zinc-400">{{ $appointment->starts_at->setTimezone($team->timezone)->isoFormat('DD/MM HH:mm') }}</span>
+                                </div>
+                                <div class="mt-0.5 flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
+                                    <span class="size-2.5 rounded-full" style="background-color: {{ $appointment->staff->color->hex() }}" aria-hidden="true"></span>
+                                    {{ $appointment->service->name }} &middot; {{ $appointment->staff->name }}
+                                </div>
                             </li>
                         @endforeach
                     </ul>
