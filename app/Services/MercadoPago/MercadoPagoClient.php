@@ -45,6 +45,33 @@ class MercadoPagoClient
     }
 
     /**
+     * Checkout Pro preference for a one-time charge (the setup fee).
+     *
+     * @return array<string, mixed>
+     *
+     * @throws MercadoPagoException
+     */
+    public function createPreference(string $title, int $amountMinor, string $externalReference, string $payerEmail, string $returnUrl, string $notificationUrl): array
+    {
+        return $this->send(fn (PendingRequest $http) => $http
+            ->withHeaders(['X-Idempotency-Key' => (string) Str::uuid()])
+            ->post('/checkout/preferences', [
+                'items' => [[
+                    'title' => $title,
+                    'quantity' => 1,
+                    'currency_id' => 'BRL',
+                    'unit_price' => round($amountMinor / 100, 2),
+                ]],
+                'external_reference' => $externalReference,
+                'payer' => ['email' => $payerEmail],
+                'back_urls' => ['success' => $returnUrl, 'pending' => $returnUrl, 'failure' => $returnUrl],
+                'auto_return' => 'approved',
+                'notification_url' => $notificationUrl,
+                'statement_descriptor' => 'BELIVYA',
+            ]));
+    }
+
+    /**
      * @return array<string, mixed>
      *
      * @throws MercadoPagoException

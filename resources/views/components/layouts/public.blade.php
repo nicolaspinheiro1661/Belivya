@@ -8,6 +8,7 @@
         @include('partials.head', ['title' => $title])
     </head>
     <body class="min-h-screen bg-zinc-50 text-zinc-800 antialiased dark:bg-zinc-950 dark:text-zinc-200">
+        <x-demo-banner />
         <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-brand-600 focus:px-4 focus:py-2 focus:text-white">
             Pular para o conteúdo
         </a>
@@ -22,15 +23,15 @@
                 <div class="hidden items-center gap-6 text-sm font-medium text-zinc-600 md:flex dark:text-zinc-300">
                     <a href="{{ route('pricing') }}" class="rounded-md hover:text-zinc-900 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:hover:text-white">Planos</a>
                     <a href="{{ route('docs') }}" class="rounded-md hover:text-zinc-900 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:hover:text-white">Ajuda</a>
-                    <a href="{{ route('open-source') }}" class="rounded-md hover:text-zinc-900 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:hover:text-white">Código aberto</a>
+                    <a href="{{ route('demo-request') }}" class="rounded-md hover:text-zinc-900 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:hover:text-white">Demonstração</a>
                 </div>
 
                 <div class="flex items-center gap-3">
                     <a href="{{ route('login') }}" class="rounded-md px-2 py-1.5 text-sm font-medium text-zinc-600 hover:text-zinc-900 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600 dark:text-zinc-300 dark:hover:text-white">
                         Entrar
                     </a>
-                    <a href="{{ route('register') }}" class="rounded-full bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600">
-                        Criar conta
+                    <a href="{{ route('demo-request') }}" class="rounded-full bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 focus:outline-2 focus:outline-offset-2 focus:outline-brand-600" data-test="nav-demo">
+                        <span class="sm:hidden">Demonstração</span><span class="hidden sm:inline">Solicitar demonstração</span>
                     </a>
                 </div>
             </nav>

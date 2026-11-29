@@ -162,6 +162,8 @@ new #[Layout('layouts::booking')] class extends Component
             'theme_color' => $this->team->brand_color->tint(),
             'json_ld' => $jsonLd,
             'type' => 'business.business',
+            // Demo clinics stay out of search engines.
+            'robots' => $this->team->is_demo ? 'noindex, nofollow' : null,
         ];
     }
 

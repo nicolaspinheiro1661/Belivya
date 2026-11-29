@@ -50,27 +50,39 @@ return [
         'trial_days' => (int) env('BILLING_TRIAL_DAYS', 14),
         'grace_days' => (int) env('BILLING_GRACE_DAYS', 7),
 
+        /*
+         * Default plans, copied into the "plans" table the first time they
+         * are needed; afterwards the platform owner manages them in the
+         * admin panel. Launch offer: setup fee R$ 497 + R$ 99/month.
+         * Higher plans are prepared but not available for sale yet.
+         */
         'plans' => [
             'essencial' => [
-                'name' => 'Essencial',
-                'price_minor' => (int) env('BILLING_PRICE_ESSENCIAL', 9700),
-                'staff_limit' => 2,
-                'whatsapp' => false,
-                'features' => ['online_booking', 'clients', 'finance', 'email_reminders'],
+                'name' => 'Belivya',
+                'price_minor' => (int) env('BILLING_PRICE_ESSENCIAL', 9900),
+                'setup_fee_minor' => (int) env('BILLING_SETUP_FEE_ESSENCIAL', 49700),
+                'staff_limit' => null,
+                'whatsapp' => true,
+                'features' => ['online_booking', 'clients', 'finance', 'email_reminders', 'whatsapp', 'gallery', 'onboarding'],
+                'available' => true,
             ],
             'profissional' => [
                 'name' => 'Profissional',
-                'price_minor' => (int) env('BILLING_PRICE_PROFISSIONAL', 19700),
-                'staff_limit' => 6,
+                'price_minor' => (int) env('BILLING_PRICE_PROFISSIONAL', 19900),
+                'setup_fee_minor' => (int) env('BILLING_SETUP_FEE_PROFISSIONAL', 49700),
+                'staff_limit' => null,
                 'whatsapp' => true,
-                'features' => ['online_booking', 'clients', 'finance', 'email_reminders', 'whatsapp', 'gallery'],
+                'features' => ['online_booking', 'clients', 'finance', 'email_reminders', 'whatsapp', 'gallery', 'onboarding', 'priority_support'],
+                'available' => false,
             ],
             'premium' => [
                 'name' => 'Premium',
-                'price_minor' => (int) env('BILLING_PRICE_PREMIUM', 34700),
+                'price_minor' => (int) env('BILLING_PRICE_PREMIUM', 34900),
+                'setup_fee_minor' => (int) env('BILLING_SETUP_FEE_PREMIUM', 49700),
                 'staff_limit' => null,
                 'whatsapp' => true,
-                'features' => ['online_booking', 'clients', 'finance', 'email_reminders', 'whatsapp', 'gallery', 'priority_support'],
+                'features' => ['online_booking', 'clients', 'finance', 'email_reminders', 'whatsapp', 'gallery', 'onboarding', 'priority_support'],
+                'available' => false,
             ],
         ],
     ],
@@ -80,6 +92,35 @@ return [
         'access_token' => env('MERCADOPAGO_ACCESS_TOKEN'),
         'webhook_secret' => env('MERCADOPAGO_WEBHOOK_SECRET'),
         'timeout' => (int) env('MERCADOPAGO_TIMEOUT', 15),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Sales and demo
+    |--------------------------------------------------------------------------
+    |
+    | The sales WhatsApp and email appear on the landing page only when set
+    | (no invented contact data). "demo.enabled" marks a deployment as the
+    | separate demonstration environment (fictitious Clínica Bella data, no
+    | real emails or WhatsApp, sign-up closed).
+    |
+    */
+
+    'sales' => [
+        'whatsapp' => env('SALES_WHATSAPP'),
+        'email' => env('SALES_EMAIL'),
+        'demo_url' => env('DEMO_URL'),
+    ],
+
+    'admin' => [
+        // Platform admins must use two-factor authentication (production).
+        'require_two_factor' => (bool) env('ADMIN_REQUIRE_TWO_FACTOR', env('APP_ENV') === 'production'),
+    ],
+
+    'demo' => [
+        'enabled' => (bool) env('BELIVYA_DEMO_MODE', false),
+        'login_email' => env('DEMO_LOGIN_EMAIL', 'demo@clinicabella.demo'),
+        'password' => env('DEMO_PASSWORD', 'demo-bella-2026'),
     ],
 
 ];

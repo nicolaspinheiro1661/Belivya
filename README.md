@@ -53,9 +53,21 @@ Identidade visual e regras de marca: [`docs/brand.md`](docs/brand.md).
 - **Segurança e LGPD**: isolamento entre clínicas, RLS no Supabase, observações
   criptografadas, consentimento no cadastro, Política de Privacidade, Termos de
   Uso e atendimento de pedidos de titulares (exportação e anonimização).
-- **Assinaturas** (Essencial, Profissional, Premium) com Mercado Pago:
-  checkout, webhooks assinados, confirmação somente pelo servidor, controle de
-  inadimplência e cancelamento.
+- **Assinaturas** com Mercado Pago: oferta de lançamento com implantação de
+  R$ 497 (Checkout Pro) e mensalidade de R$ 99 (assinatura recorrente),
+  planos superiores prontos na estrutura, webhooks assinados, confirmação
+  somente pelo servidor, controle de inadimplência e cancelamento.
+
+- **Comercialização**: página comercial com pedido de demonstração
+  (`/demonstracao`) e botão de WhatsApp (só quando `SALES_WHATSAPP` está
+  configurado), implantação guiada da clínica em 7 etapas, clínica de
+  demonstração fictícia **Clínica Bella** (`php artisan belivya:demo`, em um
+  ambiente separado com `BELIVYA_DEMO_MODE=true`) e **painel administrativo
+  da plataforma** (`/admin`): clínicas, assinaturas, pagamentos, planos,
+  pedidos de demonstração, suspensão e reativação com motivo registrado em
+  auditoria. Acesso: `php artisan belivya:make-admin email@exemplo.com`.
+  Materiais de venda em [`docs/comercial/`](docs/comercial/) e auditoria
+  final em [`docs/auditoria-final.md`](docs/auditoria-final.md).
 - **Produção**: Vercel + Supabase ([`docs/deploy.md`](docs/deploy.md)) e o
   relatório [`docs/launch-readiness.md`](docs/launch-readiness.md). Antes de
   lançar: `php artisan belivya:production-check`.

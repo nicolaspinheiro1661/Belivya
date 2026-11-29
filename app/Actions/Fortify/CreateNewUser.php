@@ -8,6 +8,7 @@ use App\Concerns\ProfileValidationRules;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
 
 class CreateNewUser implements CreatesNewUsers
@@ -26,6 +27,12 @@ class CreateNewUser implements CreatesNewUsers
      */
     public function create(array $input): User
     {
+        if (config('belivya.demo.enabled')) {
+            throw ValidationException::withMessages([
+                'email' => __('Sign-up is closed in the demonstration environment.'),
+            ]);
+        }
+
         // LGPD: an account can only be created after accepting the Terms of
         // Use and the Privacy Policy; the accepted versions are recorded.
         Validator::make($input, [

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Data\CurrentTenant;
 use App\Http\Middleware\EnsureActiveSubscription;
+use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureTeamMembership;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
@@ -29,12 +30,19 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
 
+        // Demo environment (fictitious Clínica Bella): never send real
+        // emails; they are written to the log instead.
+        if (config('belivya.demo.enabled')) {
+            config(['mail.default' => 'log']);
+        }
+
         // Re-apply the tenant middleware on Livewire update requests so the
         // CurrentTenant context (and its fail-closed scope) is always set
         // when component actions run (SEC-TENANT, ADR-0002).
         Livewire::addPersistentMiddleware([
             EnsureTeamMembership::class,
             EnsureActiveSubscription::class,
+            EnsurePlatformAdmin::class,
         ]);
     }
 

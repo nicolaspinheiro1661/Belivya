@@ -30,6 +30,7 @@ class MercadoPagoWebhookController extends Controller
             match ($type) {
                 'subscription_preapproval', 'preapproval' => $subscriptions->syncFromProvider($dataId),
                 'subscription_authorized_payment', 'authorized_payment' => $subscriptions->recordAuthorizedPayment($dataId),
+                'payment' => $subscriptions->recordSetupPayment($dataId),
                 default => null,
             };
         } catch (MercadoPagoException $exception) {

@@ -8,6 +8,7 @@ use App\Enums\TeamRole;
 use App\Enums\WhatsAppMessageKind;
 use App\Models\Appointment;
 use App\Models\Customer;
+use App\Models\Plan;
 use App\Models\Scopes\TenantScope;
 use App\Models\Service;
 use App\Models\Staff;
@@ -32,7 +33,16 @@ beforeEach(function () {
         'belivya.mercadopago.access_token' => 'TEST-ACCESS-TOKEN',
         'belivya.mercadopago.webhook_secret' => 'mp-webhook-secret',
         'belivya.mercadopago.base_url' => 'https://api.mercadopago.test',
+        // Three sellable plans without setup fee: these tests cover the
+        // subscription mechanics; the launch offer has its own tests.
+        'belivya.billing.plans' => [
+            'essencial' => ['name' => 'Essencial', 'price_minor' => 9700, 'setup_fee_minor' => 0, 'staff_limit' => 2, 'whatsapp' => false, 'features' => ['online_booking'], 'available' => true],
+            'profissional' => ['name' => 'Profissional', 'price_minor' => 19700, 'setup_fee_minor' => 0, 'staff_limit' => 6, 'whatsapp' => true, 'features' => ['online_booking', 'whatsapp'], 'available' => true],
+            'premium' => ['name' => 'Premium', 'price_minor' => 34700, 'setup_fee_minor' => 0, 'staff_limit' => null, 'whatsapp' => true, 'features' => ['online_booking', 'whatsapp'], 'available' => true],
+        ],
     ]);
+
+    Plan::flush();
 
     $this->owner = User::factory()->create(['email' => 'dona@clinica.test']);
     $this->staffUser = User::factory()->create();

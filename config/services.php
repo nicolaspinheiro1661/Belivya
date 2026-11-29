@@ -42,6 +42,8 @@ return [
     'cron' => [
         'secret' => env('CRON_SECRET'),
         'queue_seconds' => (int) env('CRON_QUEUE_SECONDS', 45),
+        // The worker stops (exit code 12) once the PHP process passes this.
+        'queue_memory_mb' => (int) env('CRON_QUEUE_MEMORY_MB', 512),
     ],
 
     /*

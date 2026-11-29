@@ -1,6 +1,7 @@
 <?php
 
 use App\Concerns\BelongsToTenant;
+use App\Models\AdminAuditLog;
 use App\Models\Membership;
 use App\Models\TeamInvitation;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,9 @@ uses(TestCase::class, RefreshDatabase::class);
 const TENANT_SCOPE_ALLOWLIST = [
     Membership::class,
     TeamInvitation::class,
+    // Platform-level audit trail of the Belivya admin panel: it references
+    // a clinic but is never read inside a clinic's tenant context.
+    AdminAuditLog::class,
 ];
 
 test('every model with a team_id column uses the BelongsToTenant trait', function () {

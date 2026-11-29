@@ -92,6 +92,7 @@ new #[Title('Subscription')] class extends Component
             'whatsapp' => __('Automatic WhatsApp messages (official API)'),
             'gallery' => __('Photo gallery on the public page'),
             'priority_support' => __('Priority support'),
+            'onboarding' => __('Guided setup of your clinic'),
             default => $feature,
         };
     }
@@ -147,15 +148,21 @@ new #[Title('Subscription')] class extends Component
         <flux:error name="cancel" />
     </div>
 
-    <div class="mt-8 grid gap-5 lg:grid-cols-3" data-test="billing-plans">
-        @foreach (Subscription::plans() as $key => $plan)
+    <div @class(['mt-8 grid gap-5', 'lg:grid-cols-3' => count(Subscription::plansForSale()) >= 3, 'lg:grid-cols-2' => count(Subscription::plansForSale()) === 2, 'max-w-md' => count(Subscription::plansForSale()) === 1]) data-test="billing-plans">
+        @foreach (Subscription::plansForSale() as $key => $plan)
             @php($isCurrent = $subscription->plan === $key && $subscription->status === SubscriptionStatus::Active)
-            <div wire:key="plan-{{ $key }}" @class(['flex flex-col rounded-2xl border p-6', 'border-brand-600 ring-1 ring-brand-600' => $key === 'profissional', 'border-zinc-200 dark:border-zinc-700' => $key !== 'profissional'])>
-                @if ($key === 'profissional')
-                    <span class="mb-3 self-start rounded-full bg-champagne px-3 py-1 text-xs font-semibold text-brand-800 dark:bg-brand-950 dark:text-brand-200">{{ __('Most chosen') }}</span>
-                @endif
+            <div wire:key="plan-{{ $key }}" @class(['flex flex-col rounded-2xl border p-6', 'border-brand-600 ring-1 ring-brand-600' => $loop->first, 'border-zinc-200 dark:border-zinc-700' => ! $loop->first])>
                 <p class="font-display text-2xl font-semibold text-zinc-900 dark:text-white">{{ $plan['name'] }}</p>
                 <p class="mt-2"><span class="text-3xl font-semibold tabular-nums text-zinc-900 dark:text-white">{{ $this->money($plan['price_minor']) }}</span><span class="text-sm text-zinc-500">/{{ __('month') }}</span></p>
+                @if ($plan['setup_fee_minor'] > 0)
+                    <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400" data-test="billing-setup-fee">
+                        @if ($subscription->setup_fee_paid_at || $subscription->setup_fee_waived_at)
+                            {{ __('Setup fee: settled') }}
+                        @else
+                            {{ __('+ one-time setup fee of :amount', ['amount' => $this->money($plan['setup_fee_minor'])]) }}
+                        @endif
+                    </p>
+                @endif
                 <ul class="mt-5 flex-1 space-y-2 text-sm text-zinc-700 dark:text-zinc-300">
                     <li class="flex gap-2"><flux:icon.check class="size-4 shrink-0 text-brand-700 dark:text-brand-300" />{{ $plan['staff_limit'] === null ? __('Unlimited professionals') : trans_choice('Up to :count professional|Up to :count professionals', $plan['staff_limit'], ['count' => $plan['staff_limit']]) }}</li>
                     @foreach ($plan['features'] as $feature)
@@ -166,7 +173,13 @@ new #[Title('Subscription')] class extends Component
                     <flux:button class="mt-6 w-full" disabled>{{ __('Your current plan') }}</flux:button>
                 @else
                     <flux:button variant="primary" class="mt-6 w-full" wire:click="choosePlan('{{ $key }}')" data-test="billing-choose-{{ $key }}">
-                        {{ $subscription->status === SubscriptionStatus::Active ? __('Switch to :plan', ['plan' => $plan['name']]) : __('Subscribe to :plan', ['plan' => $plan['name']]) }}
+                        @if ($subscription->status === SubscriptionStatus::Active)
+                            {{ __('Switch to :plan', ['plan' => $plan['name']]) }}
+                        @elseif ($subscription->setupFeeDue($key))
+                            {{ __('Pay setup fee (step 1 of 2)') }}
+                        @else
+                            {{ __('Activate monthly subscription') }}
+                        @endif
                     </flux:button>
                 @endif
             </div>
@@ -187,7 +200,7 @@ new #[Title('Subscription')] class extends Component
                         @foreach ($this->payments as $payment)
                             <tr wire:key="payment-{{ $payment->id }}">
                                 <td class="py-2 pe-4">{{ ($payment->paid_at ?? $payment->created_at)?->setTimezone($team->timezone)->isoFormat('L') }}</td>
-                                <td class="py-2 pe-4">{{ match ($payment->status) { 'approved' => __('Approved'), 'rejected' => __('Rejected'), 'refunded' => __('Refunded'), default => __('Pending') } }}</td>
+                                <td class="py-2 pe-4">{{ $payment->kind === 'setup' ? __('Setup fee') : __('Monthly fee') }} &middot; {{ match ($payment->status) { 'approved' => __('Approved'), 'rejected' => __('Rejected'), 'refunded' => __('Refunded'), default => __('Pending') } }}</td>
                                 <td class="py-2 text-right tabular-nums">{{ $this->money($payment->amount_minor) }}</td>
                             </tr>
                         @endforeach

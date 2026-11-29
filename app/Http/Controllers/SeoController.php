@@ -39,6 +39,7 @@ class SeoController extends Controller
             ->pluck('team_id');
 
         $clinics = Team::query()
+            ->where('is_demo', false)
             ->whereIn('id', $bookableTeamIds)
             ->orderBy('id')
             ->get(['id', 'slug', 'updated_at']);

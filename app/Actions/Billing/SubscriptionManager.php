@@ -42,7 +42,7 @@ class SubscriptionManager
         return Subscription::query()->withoutGlobalScope(TenantScope::class)->firstOrCreate(
             ['team_id' => $team->id],
             [
-                'plan' => 'profissional',
+                'plan' => (string) (array_key_first(Subscription::plansForSale()) ?? array_key_first(Subscription::plans())),
                 'status' => SubscriptionStatus::Trialing,
                 'trial_ends_at' => now()->addDays((int) config('belivya.billing.trial_days', 14)),
             ],
@@ -60,15 +60,21 @@ class SubscriptionManager
      */
     public function checkout(Team $team, string $plan, string $payerEmail): array
     {
-        $plans = Subscription::plans();
+        $plans = Subscription::plansForSale();
 
         if (! array_key_exists($plan, $plans)) {
-            throw ValidationException::withMessages(['plan' => __('Unknown plan.')]);
+            throw ValidationException::withMessages(['plan' => __('This plan is not available.')]);
         }
 
         $subscription = $this->for($team);
         $config = $plans[$plan];
         $reason = 'Belivya - Plano '.$config['name'];
+
+        // The one-time setup fee is paid first (Checkout Pro); the monthly
+        // subscription is started once Mercado Pago confirms it.
+        if ($subscription->setupFeeDue($plan)) {
+            return $this->checkoutSetupFee($team, $subscription, $plan, $config, $payerEmail);
+        }
 
         try {
             if ($subscription->status === SubscriptionStatus::Active && $subscription->provider_subscription_id !== null) {
@@ -111,6 +117,96 @@ class SubscriptionManager
     }
 
     /**
+     * @param  array{name: string, price_minor: int, setup_fee_minor: int, staff_limit: int|null, whatsapp: bool, features: list<string>, available: bool}  $config
+     * @return array{redirect: string|null, changed: bool}
+     *
+     * @throws ValidationException
+     */
+    private function checkoutSetupFee(Team $team, Subscription $subscription, string $plan, array $config, string $payerEmail): array
+    {
+        try {
+            $answer = $this->mercadoPago->createPreference(
+                title: 'Belivya - Implantação ('.$config['name'].')',
+                amountMinor: $config['setup_fee_minor'],
+                externalReference: 'setup:team:'.$team->id.':plan:'.$plan,
+                payerEmail: $payerEmail,
+                returnUrl: route('billing.return', ['current_team' => $team->slug]),
+                notificationUrl: route('webhooks.mercadopago'),
+            );
+        } catch (MercadoPagoException $exception) {
+            throw ValidationException::withMessages(['plan' => $exception->getMessage()]);
+        }
+
+        $initPoint = $answer['init_point'] ?? null;
+
+        if (! is_string($initPoint)) {
+            throw ValidationException::withMessages(['plan' => __('Mercado Pago did not return a checkout link. Please try again.')]);
+        }
+
+        $subscription->forceFill(['pending_plan' => $plan, 'payer_email' => $payerEmail])->save();
+
+        return ['redirect' => $initPoint, 'changed' => false];
+    }
+
+    /**
+     * Read a one-time payment (setup fee) from Mercado Pago and record it.
+     * Only an "approved" payment whose external reference names one of our
+     * clinics marks the setup fee as paid.
+     */
+    public function recordSetupPayment(string $paymentId): ?SubscriptionPayment
+    {
+        $remote = $this->mercadoPago->getPayment($paymentId);
+
+        $reference = (string) ($remote['external_reference'] ?? '');
+
+        if (preg_match('/^setup:team:(\d+):plan:([a-z0-9_]+)$/', $reference, $match) !== 1) {
+            return null;
+        }
+
+        $subscription = Subscription::query()
+            ->withoutGlobalScope(TenantScope::class)
+            ->where('team_id', (int) $match[1])
+            ->first();
+
+        if ($subscription === null) {
+            return null;
+        }
+
+        $providerStatus = (string) ($remote['status'] ?? '');
+        $status = match ($providerStatus) {
+            'approved' => 'approved',
+            'rejected', 'cancelled' => 'rejected',
+            'refunded', 'charged_back' => 'refunded',
+            default => 'pending',
+        };
+
+        return DB::transaction(function () use ($subscription, $paymentId, $remote, $status, $providerStatus): SubscriptionPayment {
+            $payment = SubscriptionPayment::query()
+                ->withoutGlobalScope(TenantScope::class)
+                ->updateOrCreate(
+                    ['provider_payment_id' => 'payment:'.$paymentId],
+                    [
+                        'team_id' => $subscription->team_id,
+                        'subscription_id' => $subscription->id,
+                        'kind' => 'setup',
+                        'amount_minor' => (int) round(((float) ($remote['transaction_amount'] ?? 0)) * 100),
+                        'status' => $status,
+                        'provider_status' => $providerStatus,
+                        'paid_at' => $status === 'approved' ? now() : null,
+                    ],
+                );
+
+            if ($status === 'approved' && $subscription->setup_fee_paid_at === null) {
+                $subscription->forceFill(['setup_fee_paid_at' => now(), 'setup_payment_id' => $paymentId])->save();
+            } elseif ($status === 'refunded' && $subscription->setup_payment_id === $paymentId) {
+                $subscription->forceFill(['setup_fee_paid_at' => null])->save();
+            }
+
+            return $payment;
+        });
+    }
+
+    /**
      * Read the subscription from Mercado Pago and apply its state.
      */
     public function syncFromProvider(string $providerSubscriptionId): ?Subscription
@@ -128,6 +224,16 @@ class SubscriptionManager
             : null;
 
         $attributes = ['provider_subscription_id' => $providerSubscriptionId];
+
+        // A suspension decided by the platform owner (contract terms) stays
+        // until the owner reactivates the clinic in the admin panel.
+        if ($subscription->status === SubscriptionStatus::Suspended && $subscription->suspension_reason !== null) {
+            $subscription->forceFill([
+                'status_before_suspension' => ($remote['status'] ?? null) === 'authorized' ? SubscriptionStatus::Active->value : $subscription->status_before_suspension,
+            ])->save();
+
+            return $subscription;
+        }
 
         switch ($remote['status'] ?? null) {
             case 'authorized':

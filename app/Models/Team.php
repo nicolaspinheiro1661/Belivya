@@ -53,6 +53,8 @@ use Illuminate\Support\Str;
  * @property string|null $whatsapp_template_confirmation
  * @property string|null $whatsapp_template_reminder
  * @property string|null $whatsapp_template_cancellation
+ * @property bool $is_demo
+ * @property Carbon|null $onboarding_completed_at
  * @property-read Collection<int, ClinicPhoto> $photos
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -356,6 +358,8 @@ class Team extends Model
             'opening_hours' => 'array',
             'whatsapp_enabled' => 'boolean',
             'whatsapp_access_token' => 'encrypted',
+            'is_demo' => 'boolean',
+            'onboarding_completed_at' => 'datetime',
         ];
     }
 

@@ -18,6 +18,11 @@ Schedule::call(fn () => app(SubscriptionManager::class)->enforceDeadlines())
     ->hourly()
     ->description('Enforce subscription deadlines (delinquency control)');
 
+// Demo environment: recreate Clínica Bella every night with fresh dates.
+if (config('belivya.demo.enabled')) {
+    Schedule::command('belivya:demo --reset')->dailyAt('03:00')->description('Reset the Clínica Bella demo');
+}
+
 // LGPD: data requests never confirmed by email are removed (minimisation).
 Schedule::call(function () {
     DataRequest::query()

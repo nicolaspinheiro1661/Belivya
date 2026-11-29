@@ -58,9 +58,9 @@ test('the subscription page is accessible and error free', function () {
 
     $page = visit(route('billing.index', ['current_team' => $team->slug], absolute: false))
         ->assertSee('Free trial')
-        ->assertSee('Essencial')
-        ->assertSee('Profissional')
-        ->assertSee('Premium')
+        ->assertSee('Belivya')
+        ->assertSee('497')
+        ->assertSee('Pay setup fee (step 1 of 2)')
         ->assertNoJavascriptErrors();
 
     finishLaunchAnimations($page);
@@ -79,5 +79,5 @@ test('the LGPD request form and the legal pages are accessible on a phone', func
 
     visit('/terms')->on()->mobile()->assertSee('Termos de Uso')->assertNoJavascriptErrors()->assertNoAccessibilityIssues();
     visit('/privacy')->on()->mobile()->assertSee('Política de Privacidade')->assertNoJavascriptErrors()->assertNoAccessibilityIssues();
-    visit('/pricing')->on()->mobile()->assertSee('Profissional')->assertNoJavascriptErrors()->assertNoAccessibilityIssues();
+    visit('/pricing')->on()->mobile()->assertSee('497')->assertNoJavascriptErrors()->assertNoAccessibilityIssues();
 });
