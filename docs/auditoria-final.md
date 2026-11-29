@@ -2,6 +2,29 @@
 
 Data: 29/11/2026 · Branch: `fase-5/comercial`
 
+> **Atualização pré-deploy (29/11/2026, branch `pre-deploy/auditoria`).** Esta
+> revisão substitui os pontos abaixo que tratam de região e runtime:
+>
+> - **Banco de produção agora em São Paulo:** projeto `belivya-producao`
+>   (`ysquuvkmggtmzexatlfj`, sa-east-1), com a mesma estrutura (29 tabelas, RLS em
+>   todas, sem permissões para `anon`/`authenticated`, `btree_gist` e as 26
+>   migrações registradas) e o bucket público `belivya` (só JPEG, PNG e WebP, até
+>   12 MB). O projeto dos EUA (`suwggpjrnygjedsbwjnz`) continua intacto e vazio:
+>   pause-o quando quiser.
+> - **Vercel:** `vercel-php@0.8.0` (PHP 8.4; o 0.7.4 roda PHP 8.3 e o
+>   `composer.lock` exige 8.4.1) e funções em `gru1` (São Paulo). O `vercel-php`
+>   foi arquivado pelos mantenedores em 29/10/2026: funciona, mas não recebe mais
+>   correções. A médio prazo, prefira o Laravel Cloud.
+> - **Cobrança, corrigido:** assinatura duplicada no Mercado Pago ao repetir o
+>   checkout; um aviso de assinatura "autorizada" tirava a clínica da inadimplência
+>   sem pagamento aprovado; um pagamento aprovado derrubava a suspensão manual ou
+>   reativava uma assinatura cancelada; a taxa de implantação não conferia valor e
+>   moeda. Uma segunda taxa de implantação paga gera alerta no log, para estorno.
+> - **`belivya:production-check`** também confere o acesso ao armazenamento de
+>   imagens, o modo demonstração e os contatos comerciais.
+> - Testes: 601 de unidade e integração e 52 de navegador passando; PHPStan sem
+>   erros.
+
 ## Veredito
 
 **A Belivya está pronta para ser demonstrada e vendida.** O banco de produção no
