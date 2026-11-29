@@ -16,5 +16,11 @@ test('public page loads without javascript or console errors', function (string 
 ]);
 
 test('the homepage is accessible', function () {
-    visit('/')->assertNoAccessibilityIssues();
+    $page = visit('/');
+
+    // Headless Chrome renders no animation frames: finish the entrance
+    // animations so axe audits what visitors actually see.
+    $page->script('document.getAnimations().forEach((animation) => { try { animation.finish() } catch (error) { animation.cancel() } })');
+
+    $page->assertNoAccessibilityIssues();
 });

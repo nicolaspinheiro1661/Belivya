@@ -9,6 +9,7 @@ use App\Http\Controllers\MercadoPagoWebhookController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\WhatsAppWebhookController;
 use App\Http\Middleware\EnsureActiveSubscription;
+use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureTeamMembership;
 use App\Http\Middleware\ResolvePublicTenant;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +21,7 @@ Route::view('docs', 'marketing.docs')->name('docs');
 Route::view('open-source', 'marketing.open-source')->name('open-source');
 Route::view('privacy', 'marketing.privacy')->name('privacy');
 Route::view('terms', 'marketing.terms')->name('terms');
+Route::livewire('demonstracao', 'pages::marketing.demo-request')->name('demo-request');
 Route::view('imprint', 'marketing.imprint')->name('imprint');
 
 Route::get('health', HealthController::class)->name('health');
@@ -58,6 +60,19 @@ Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])
     ->middleware(['guest:web', 'throttle:password-reset'])
     ->name('password.email');
 
+// Belivya platform admin panel (platform owner only; 404 for everyone else).
+Route::prefix('admin')
+    ->name('admin.')
+    ->middleware(['auth', 'verified', EnsurePlatformAdmin::class])
+    ->group(function () {
+        Route::livewire('/', 'pages::admin.dashboard')->name('dashboard');
+        Route::livewire('clinics', 'pages::admin.clinics')->name('clinics');
+        Route::livewire('clinics/{team}', 'pages::admin.clinic')->whereNumber('team')->name('clinics.show');
+        Route::livewire('payments', 'pages::admin.payments')->name('payments');
+        Route::livewire('plans', 'pages::admin.plans')->name('plans');
+        Route::livewire('leads', 'pages::admin.leads')->name('leads');
+    });
+
 Route::prefix('{current_team}')
     ->middleware(['auth', 'verified', EnsureTeamMembership::class, EnsureActiveSubscription::class])
     ->group(function () {
@@ -74,6 +89,7 @@ Route::prefix('{current_team}')
         Route::livewire('finance', 'pages::finance.index')->name('finance.index');
         Route::get('finance/export', FinanceExportController::class)->name('finance.export');
         Route::livewire('clinic', 'pages::clinic.settings')->name('clinic.settings');
+        Route::livewire('onboarding', 'pages::onboarding.index')->name('onboarding');
         Route::livewire('privacy', 'pages::privacy.requests')->name('privacy.requests');
     });
 

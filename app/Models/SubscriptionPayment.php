@@ -19,11 +19,12 @@ use Illuminate\Support\Carbon;
  * @property string $status approved|pending|rejected|refunded
  * @property string|null $provider_status
  * @property Carbon|null $paid_at
+ * @property string $kind monthly|setup
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Subscription $subscription
  */
-#[Fillable(['team_id', 'subscription_id', 'provider_payment_id', 'amount_minor', 'status', 'provider_status', 'paid_at'])]
+#[Fillable(['team_id', 'subscription_id', 'provider_payment_id', 'amount_minor', 'status', 'provider_status', 'paid_at', 'kind'])]
 class SubscriptionPayment extends TenantModel
 {
     /**

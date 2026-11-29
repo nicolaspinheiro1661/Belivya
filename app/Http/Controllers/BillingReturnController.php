@@ -34,6 +34,25 @@ class BillingReturnController extends Controller
             }
         }
 
+        // Back from the setup-fee checkout: read the payment from the API; it
+        // only counts if its external reference names this clinic.
+        $paymentId = (string) $request->query('payment_id', '');
+
+        if ($paymentId !== '' && ctype_digit($paymentId) && str_starts_with((string) $request->query('external_reference'), 'setup:team:'.$current_team->id.':')) {
+            try {
+                $subscriptions->recordSetupPayment($paymentId);
+                $subscription = $subscription->fresh() ?? $subscription;
+            } catch (MercadoPagoException) {
+                // The webhook will bring the confirmation.
+            }
+        }
+
+        if ($subscription->setup_fee_paid_at !== null && $subscription->status !== SubscriptionStatus::Active) {
+            return redirect()
+                ->route('billing.index', ['current_team' => $current_team->slug])
+                ->with('billing_notice', __('Setup fee confirmed by Mercado Pago. Now activate the monthly subscription.'));
+        }
+
         $message = $subscription->status === SubscriptionStatus::Active
             ? __('Payment confirmed by Mercado Pago. Your subscription is active.')
             : __('We are waiting for Mercado Pago to confirm your payment. This page updates as soon as it does.');

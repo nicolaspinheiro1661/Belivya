@@ -29,6 +29,7 @@ class CronController extends Controller
             '--stop-when-empty' => true,
             '--max-time' => (int) config('services.cron.queue_seconds', 45),
             '--tries' => 3,
+            '--memory' => (int) config('services.cron.queue_memory_mb', 512),
         ]);
 
         Log::info('cron run', ['schedule_exit' => $schedule, 'queue_exit' => $queue]);

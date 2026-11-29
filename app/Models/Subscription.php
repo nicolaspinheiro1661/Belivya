@@ -25,6 +25,11 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_payment_at
  * @property Carbon|null $canceled_at
  * @property Carbon|null $ends_at
+ * @property Carbon|null $setup_fee_paid_at
+ * @property Carbon|null $setup_fee_waived_at
+ * @property string|null $setup_payment_id
+ * @property string|null $status_before_suspension
+ * @property string|null $suspension_reason
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Team $team
@@ -43,6 +48,11 @@ use Illuminate\Support\Carbon;
     'last_payment_at',
     'canceled_at',
     'ends_at',
+    'setup_fee_paid_at',
+    'setup_fee_waived_at',
+    'setup_payment_id',
+    'status_before_suspension',
+    'suspension_reason',
 ])]
 class Subscription extends TenantModel
 {
@@ -69,19 +79,55 @@ class Subscription extends TenantModel
     }
 
     /**
-     * @return array{name: string, price_minor: int, staff_limit: int|null, whatsapp: bool, features: list<string>}
+     * @return array{name: string, price_minor: int, setup_fee_minor: int, staff_limit: int|null, whatsapp: bool, features: list<string>, available: bool}
      */
     public function planConfig(): array
     {
-        return self::plans()[$this->plan] ?? self::plans()['essencial'];
+        $plans = self::plans();
+
+        if (isset($plans[$this->plan])) {
+            return $plans[$this->plan];
+        }
+
+        $fallback = reset($plans);
+
+        if ($fallback === false) {
+            throw new \RuntimeException('No subscription plan is configured.');
+        }
+
+        return $fallback;
     }
 
     /**
-     * @return array<string, array{name: string, price_minor: int, staff_limit: int|null, whatsapp: bool, features: list<string>}>
+     * Whether the one-time setup fee of the chosen plan is still owed.
+     */
+    public function setupFeeDue(?string $plan = null): bool
+    {
+        $config = self::plans()[$plan ?? $this->pending_plan ?? $this->plan] ?? null;
+
+        return ($config['setup_fee_minor'] ?? 0) > 0
+            && $this->setup_fee_paid_at === null
+            && $this->setup_fee_waived_at === null;
+    }
+
+    /**
+     * Every plan (the platform owner manages them in the admin panel).
+     *
+     * @return array<string, array{name: string, price_minor: int, setup_fee_minor: int, staff_limit: int|null, whatsapp: bool, features: list<string>, available: bool}>
      */
     public static function plans(): array
     {
-        return config('belivya.billing.plans');
+        return Plan::catalog();
+    }
+
+    /**
+     * Plans offered for sale right now.
+     *
+     * @return array<string, array{name: string, price_minor: int, setup_fee_minor: int, staff_limit: int|null, whatsapp: bool, features: list<string>, available: bool}>
+     */
+    public static function plansForSale(): array
+    {
+        return Plan::forSale();
     }
 
     public static function enforced(): bool
@@ -102,6 +148,8 @@ class Subscription extends TenantModel
             'last_payment_at' => 'datetime',
             'canceled_at' => 'datetime',
             'ends_at' => 'datetime',
+            'setup_fee_paid_at' => 'datetime',
+            'setup_fee_waived_at' => 'datetime',
         ];
     }
 }

@@ -39,6 +39,11 @@ class QueueAppointmentWhatsApp
         $template = $team->whatsAppTemplate($kind);
         $to = PhoneNumber::toWhatsApp($customer->phone);
 
+        // Demo clinics never send WhatsApp messages.
+        if ($team->is_demo || config('belivya.demo.enabled')) {
+            return null;
+        }
+
         if (! $team->whatsAppApiReady() || $template === null || $customer->whatsapp_opt_in_at === null || $to === null) {
             return null;
         }

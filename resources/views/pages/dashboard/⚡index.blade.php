@@ -442,6 +442,21 @@ new #[Title('Dashboard')] class extends Component
         </div>
     </div>
 
+    @if (session('onboarding_done'))
+        <flux:callout icon="check-circle" variant="success" class="mt-6" data-test="onboarding-done">
+            <flux:callout.heading>{{ __('Your clinic is set up.') }}</flux:callout.heading>
+            <flux:callout.text>{{ __('Share your booking link with clients and start taking appointments online.') }}</flux:callout.text>
+        </flux:callout>
+    @elseif ($team->onboarding_completed_at === null && ! $team->is_demo && \Illuminate\Support\Facades\Gate::allows('update', $team))
+        <flux:callout icon="sparkles" class="mt-6" data-test="onboarding-banner">
+            <flux:callout.heading>{{ __('Set up your clinic in 7 steps') }}</flux:callout.heading>
+            <flux:callout.text>{{ __('Details, logo, address, hours, professionals, services and personalization, all in one guided flow.') }}</flux:callout.text>
+            <x-slot name="actions">
+                <flux:button size="sm" variant="primary" :href="route('onboarding', ['current_team' => $team->slug])" wire:navigate data-test="onboarding-start">{{ __('Start setup') }}</flux:button>
+            </x-slot>
+        </flux:callout>
+    @endif
+
     @if ($this->needsStaffLink)
         <flux:callout icon="link" class="mt-6" data-test="staff-link-notice">
             <flux:callout.heading>{{ __('Your account is not linked to a staff profile yet') }}</flux:callout.heading>
