@@ -153,3 +153,18 @@ test('the launch gate fails while the configuration is unsafe', function () {
     expect(Artisan::call('belivya:production-check'))->toBe(1)
         ->and(Artisan::output())->toContain('APP_DEBUG is off')->toContain('Do not launch yet');
 });
+
+test('the launch gate fails when the image storage cannot be reached and flags demo mode', function () {
+    config(['belivya.demo.enabled' => true, 'filesystems.public_images_disk' => 'unreachable']);
+
+    $broken = Mockery::mock(Filesystem::class);
+    $broken->shouldReceive('exists')->andThrow(new RuntimeException('NoSuchBucket'));
+    Storage::shouldReceive('disk')->with('unreachable')->andReturn($broken);
+
+    expect(Artisan::call('belivya:production-check'))->toBe(1);
+
+    $output = Artisan::output();
+
+    expect($output)->toMatch('/FAIL\s*\|\s*Image storage reachable.*NoSuchBucket/')
+        ->toMatch('/WARN\s*\|\s*Demo mode off/');
+});

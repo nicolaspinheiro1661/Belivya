@@ -414,6 +414,7 @@
     "Member removed.": "Membro removido.",
     "Member role updated.": "Papel do membro atualizado.",
     "Mercado Pago did not return a checkout link. Please try again.": "O Mercado Pago não retornou o link de pagamento. Tente novamente.",
+    "Your Mercado Pago subscription is still active and retrying the last charge. Update the card in your Mercado Pago account, or contact us, instead of subscribing again.": "Sua assinatura no Mercado Pago continua ativa e está tentando cobrar novamente. Atualize o cartão na sua conta do Mercado Pago, ou fale com a gente, em vez de assinar de novo.",
     "Mercado Pago is not configured.": "O Mercado Pago não está configurado.",
     "Method": "Forma",
     "Minimum lead time": "Antecedência mínima",

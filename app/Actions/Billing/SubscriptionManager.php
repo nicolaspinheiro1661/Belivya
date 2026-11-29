@@ -11,6 +11,7 @@ use App\Services\MercadoPago\MercadoPagoClient;
 use App\Services\MercadoPago\MercadoPagoException;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -87,6 +88,10 @@ class SubscriptionManager
                 return ['redirect' => null, 'changed' => true];
             }
 
+            if ($this->settleExistingRemoteSubscription($subscription)) {
+                return ['redirect' => null, 'changed' => true];
+            }
+
             $answer = $this->mercadoPago->createSubscription(
                 reason: $reason,
                 externalReference: 'team:'.$team->id,
@@ -114,6 +119,48 @@ class SubscriptionManager
         ])->save();
 
         return ['redirect' => $initPoint, 'changed' => false];
+    }
+
+    /**
+     * Never leave two live subscriptions at Mercado Pago for one clinic
+     * (two monthly charges). Before a new checkout, look at the one we
+     * already started: an abandoned (pending) or paused one is cancelled;
+     * an authorized one is applied instead of creating another, and if it
+     * still does not grant access the owner must fix the payment method at
+     * Mercado Pago rather than subscribe twice.
+     *
+     * @return bool true when the existing subscription made the clinic Active
+     *
+     * @throws MercadoPagoException
+     * @throws ValidationException
+     */
+    private function settleExistingRemoteSubscription(Subscription $subscription): bool
+    {
+        $existingId = $subscription->provider_subscription_id;
+
+        if ($existingId === null) {
+            return false;
+        }
+
+        $remoteStatus = $this->mercadoPago->getSubscription($existingId)['status'] ?? null;
+
+        if (in_array($remoteStatus, ['pending', 'paused'], true)) {
+            $this->mercadoPago->cancelSubscription($existingId);
+
+            return false;
+        }
+
+        if ($remoteStatus === 'authorized') {
+            $synced = $this->syncFromProvider($existingId);
+
+            if ($synced?->status === SubscriptionStatus::Active) {
+                return true;
+            }
+
+            throw ValidationException::withMessages(['plan' => __('Your Mercado Pago subscription is still active and retrying the last charge. Update the card in your Mercado Pago account, or contact us, instead of subscribing again.')]);
+        }
+
+        return false;
     }
 
     /**
@@ -180,6 +227,18 @@ class SubscriptionManager
             default => 'pending',
         };
 
+        // Defense in depth: an approved payment only settles the fee when it
+        // is in BRL and covers the fee of the plan named in the reference.
+        $paidMinor = (int) round(((float) ($remote['transaction_amount'] ?? 0)) * 100);
+        $expectedMinor = (int) (Subscription::plans()[$match[2]]['setup_fee_minor'] ?? PHP_INT_MAX);
+
+        if ($status === 'approved' && (($remote['currency_id'] ?? 'BRL') !== 'BRL' || $paidMinor < $expectedMinor)) {
+            Log::warning('Mercado Pago setup payment does not match the setup fee; not marking it paid', [
+                'payment_id' => $paymentId, 'team_id' => $subscription->team_id, 'paid_minor' => $paidMinor, 'expected_minor' => $expectedMinor,
+            ]);
+            $status = 'pending';
+        }
+
         return DB::transaction(function () use ($subscription, $paymentId, $remote, $status, $providerStatus): SubscriptionPayment {
             $payment = SubscriptionPayment::query()
                 ->withoutGlobalScope(TenantScope::class)
@@ -195,6 +254,14 @@ class SubscriptionManager
                         'paid_at' => $status === 'approved' ? now() : null,
                     ],
                 );
+
+            if ($status === 'approved' && $subscription->setup_payment_id !== null && $subscription->setup_payment_id !== $paymentId) {
+                // Two checkouts paid: the clinic was charged twice. Recorded
+                // in /admin/payments; refund it in the Mercado Pago panel.
+                Log::warning('Duplicate setup fee payment: refund it at Mercado Pago', [
+                    'team_id' => $subscription->team_id, 'payment_id' => $paymentId, 'first_payment_id' => $subscription->setup_payment_id,
+                ]);
+            }
 
             if ($status === 'approved' && $subscription->setup_fee_paid_at === null) {
                 $subscription->forceFill(['setup_fee_paid_at' => now(), 'setup_payment_id' => $paymentId])->save();
@@ -237,6 +304,13 @@ class SubscriptionManager
 
         switch ($remote['status'] ?? null) {
             case 'authorized':
+                // Mercado Pago keeps a subscription "authorized" while it
+                // retries a rejected charge: only an approved charge (see
+                // recordAuthorizedPayment) clears an overdue clinic.
+                if ($this->lastMonthlyChargeRejected($subscription)) {
+                    break;
+                }
+
                 $attributes += [
                     'status' => SubscriptionStatus::Active,
                     'plan' => $subscription->pending_plan ?? $subscription->plan,
@@ -322,7 +396,16 @@ class SubscriptionManager
                     ],
                 );
 
-            if ($status === 'approved') {
+            if ($status === 'approved' && $subscription->status === SubscriptionStatus::Suspended && $subscription->suspension_reason !== null) {
+                // Paid, but the platform owner's suspension stays until the
+                // owner reactivates the clinic; it then comes back Active.
+                $subscription->forceFill(['status_before_suspension' => SubscriptionStatus::Active->value, 'last_payment_at' => now()])->save();
+            } elseif ($status === 'approved' && $subscription->status === SubscriptionStatus::Canceled) {
+                // A late or re-delivered notification of a charge made before
+                // the cancellation never revives a cancelled subscription (a
+                // new subscription is activated by syncFromProvider).
+                $subscription->forceFill(['last_payment_at' => now()])->save();
+            } elseif ($status === 'approved') {
                 $subscription->forceFill([
                     'status' => SubscriptionStatus::Active,
                     'plan' => $subscription->pending_plan ?? $subscription->plan,
@@ -390,6 +473,22 @@ class SubscriptionManager
             ->update(['status' => SubscriptionStatus::Expired, 'updated_at' => now()]);
 
         return ['suspended' => $suspended, 'expired' => $expired];
+    }
+
+    private function lastMonthlyChargeRejected(Subscription $subscription): bool
+    {
+        if (! in_array($subscription->status, [SubscriptionStatus::PastDue, SubscriptionStatus::Suspended], true)) {
+            return false;
+        }
+
+        $latest = SubscriptionPayment::query()
+            ->withoutGlobalScope(TenantScope::class)
+            ->where('subscription_id', $subscription->id)
+            ->where('kind', 'monthly')
+            ->latest('id')
+            ->first();
+
+        return $latest?->status === 'rejected';
     }
 
     /**

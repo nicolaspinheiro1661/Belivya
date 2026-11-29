@@ -4,7 +4,7 @@
   "outputDirectory": "public",
   "functions": {
     "api/index.php": {
-      "runtime": "vercel-php@0.7.4",
+      "runtime": "vercel-php@0.8.0",
       "maxDuration": 60,
       "excludeFiles": "{tests/**,node_modules/**,storage/framework/views/**,.git/**}"
     }

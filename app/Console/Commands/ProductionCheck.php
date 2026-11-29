@@ -7,6 +7,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
@@ -107,8 +108,28 @@ class ProductionCheck extends Command
         $this->check(! $serverless || $disk !== 'public', 'Image uploads on object storage', $serverless ? "disk: {$disk}" : "disk: {$disk} (not serverless)");
         $this->check(! $serverless || filled(config('livewire.temporary_file_upload.disk')), 'Temporary uploads on shared storage', (string) (config('livewire.temporary_file_upload.disk') ?? 'default'));
 
+        $this->checkImageStorageReachable($disk);
+
+        // The demo deployment legitimately has it on; the one with real
+        // clinics must not (sign-up closed, emails only logged).
+        $this->warn_(! config('belivya.demo.enabled'), 'Demo mode off (required for real clinics)', config('belivya.demo.enabled') ? 'BELIVYA_DEMO_MODE=true: only for the separate demo deployment' : 'off');
+        $this->warn_(filled(config('belivya.sales.whatsapp')) && filled(config('belivya.sales.email')), 'Sales contacts (landing WhatsApp + demo requests)', 'SALES_WHATSAPP / SALES_EMAIL');
         $this->warn_(filled(config('services.whatsapp.app_secret')) && filled(config('services.whatsapp.webhook_verify_token')), 'WhatsApp webhook configured (optional)', 'WHATSAPP_APP_SECRET / WHATSAPP_WEBHOOK_VERIFY_TOKEN');
         $this->warn_(filled(config('services.error_tracking.dsn')), 'Error tracking DSN (recommended)', 'ERROR_TRACKING_DSN');
+    }
+
+    /**
+     * Read-only probe: a missing bucket or wrong S3 keys would only show up
+     * when the first clinic uploads a logo.
+     */
+    private function checkImageStorageReachable(string $disk): void
+    {
+        try {
+            Storage::disk($disk)->exists('.belivya-production-check');
+            $this->check(true, 'Image storage reachable', "disk: {$disk}");
+        } catch (Throwable $exception) {
+            $this->check(false, 'Image storage reachable', "disk: {$disk}: ".$exception->getMessage());
+        }
     }
 
     private function checkLegal(): void
